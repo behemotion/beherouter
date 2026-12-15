@@ -1,0 +1,18 @@
+# beherouter's own deployment: homelab k3s cluster, tenant `behemotion`, node
+# dev-3. ArgoCD finds this file on `main`, creates the app
+# `behemotion-beherouter` in the namespace `beherouter` and syncs it with prune
+# and self-heal -- so a change here IS a deploy, and a rollback is `git revert`.
+# Runbook: ../DEPLOY.md. Never add a Namespace object or a nodeSelector: the
+# cluster creates the first and refuses the second.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: beherouter
+helmCharts:
+  - name: beherouter
+    repo: oci://ghcr.io/behemotion/charts
+    # The chart's packaging version. Its appVersion is the gateway release and
+    # the default image tag (0.1.10 -> ghcr.io/behemotion/beherouter:0.2.8).
+    version: "0.1.10"
+    releaseName: beherouter
+    namespace: beherouter
+    valuesFile: values.yaml

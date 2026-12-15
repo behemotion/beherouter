@@ -68,3 +68,6 @@ htmlcov/
 /docs/history/
 /.claude/
 /.opencode/
+
+# kustomize --enable-helm render cache (deploy/ is rendered by ArgoCD)
+/deploy/charts/

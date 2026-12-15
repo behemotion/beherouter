@@ -1,0 +1,38 @@
+# Values for the dev-3 deployment (see kustomization.yaml). Chart reference:
+# ../charts/beherouter/README.md. No secret value ever appears in this file.
+
+# The gateway token lives in a Secret an operator creates with kubectl
+# (DEPLOY.md, "First install"), so the chart renders none.
+secret:
+  create: false
+existingSecret:
+  name: beherouter-gateway
+  gatewayTokenKey: BEHEROUTER_GATEWAY_TOKEN
+
+# An empty registry is a parked gateway: /healthz answers, no surface is
+# mounted. Surfaces are added here, one commit each (DEPLOY.md, "Adding or
+# removing a surface").
+registry: ""
+
+# Set explicitly: with no `tls:` block the chart would derive an http:// origin,
+# and TLS is terminated by Traefik in front of this Ingress.
+publicURL: https://bh-beherouter.mezin.lu
+
+ingress:
+  enabled: true
+  # Traefik here matches the ANNOTATION and ignores an Ingress that sets
+  # ingressClassName, so className stays empty. No `tls:` block either: Traefik
+  # serves its wildcard certificate for every host on its HTTPS entrypoint.
+  className: ""
+  annotations:
+    kubernetes.io/ingress.class: traefik
+  hosts:
+    - host: bh-beherouter.mezin.lu
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+extraEnv:
+  - name: BEHEROUTER_LOG_FORMAT
+    value: json
