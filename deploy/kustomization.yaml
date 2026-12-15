@@ -10,8 +10,9 @@ namespace: beherouter
 helmCharts:
   - name: beherouter
     repo: oci://ghcr.io/behemotion/charts
-    # The chart's packaging version. Its appVersion is the gateway release and
-    # the default image tag (0.1.10 -> ghcr.io/behemotion/beherouter:0.2.8).
+    # The chart's packaging version; its appVersion is the gateway release and
+    # the default image tag. release.yml moves this pin after it publishes a
+    # chart (scripts/bump-deploy-pin.sh), so a release deploys itself.
     version: "0.1.10"
     releaseName: beherouter
     namespace: beherouter

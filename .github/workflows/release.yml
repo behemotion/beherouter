@@ -7,8 +7,9 @@ on:
   push:
     tags: ['v*']
 
-# Read-only by default; the image and chart jobs escalate to exactly what they
-# need (packages:write, contents:write for the GitHub Release).
+# Read-only by default; each job escalates to exactly what it needs
+# (packages:write for the image and the chart, contents:write for the GitHub
+# Release and for the deploy job's one commit to main).
 permissions:
   contents: read
 
@@ -186,3 +187,63 @@ jobs:
           helm package charts/beherouter --destination dist
           helm push "dist/beherouter-${chartver}.tgz" \
             "oci://ghcr.io/${{ github.repository_owner }}/charts"
+
+  # The first-party deployment is deploy/kustomization.yaml on main: ArgoCD
+  # syncs whatever chart version it names (DEPLOY.md). Moving that pin is
+  # therefore the deploy, and doing it here makes a release deploy itself
+  # instead of waiting for someone to remember a hand edit.
+  #
+  # AFTER the chart job, for the reason the chart waits for the image: a pin to
+  # a chart that is not published yet fails the sync of a healthy deployment.
+  #
+  # The commit is pushed with GITHUB_TOKEN, so it starts no workflow run of its
+  # own -- it changes one version string that this run has just gated.
+  deploy:
+    runs-on: ubuntu-latest
+    needs: chart
+    permissions:
+      contents: write   # the pin commit on main
+    steps:
+      # main, not the tag: the commit lands on the branch ArgoCD reads.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: main
+
+      # The chart version comes from the released revision, not from main:
+      # main may already be ahead of the tag.
+      - name: Chart version of the released revision
+        id: chart
+        run: |
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          chartver="$(git show "${GITHUB_SHA}:charts/beherouter/Chart.yaml" \
+            | sed -n 's/^version: \(.*\)$/\1/p')"
+          echo "chart version ${chartver}"
+          echo "version=${chartver}" >> "$GITHUB_OUTPUT"
+
+      # The script only moves the pin forward, so a hotfix tag on an older
+      # line leaves the deployment alone. If main moved while this ran, start
+      # again from its new tip rather than rebase a one-line change; the push
+      # is a plain one and is simply refused when main is ahead.
+      - name: Pin the deployment to the released chart
+        env:
+          CHART_VERSION: ${{ steps.chart.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --no-tags --depth=1 origin main
+            git checkout --detach FETCH_HEAD
+            scripts/bump-deploy-pin.sh "$CHART_VERSION"
+            if git diff --quiet -- deploy/kustomization.yaml; then
+              echo "nothing to commit"
+              exit 0
+            fi
+            git commit -m "deploy: beherouter ${GITHUB_REF_NAME#v} (chart ${CHART_VERSION})" \
+              -- deploy/kustomization.yaml
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "main moved (attempt ${attempt}); retrying from its new tip"
+          done
+          echo "::error::could not push the deploy pin to main; set it by hand (DEPLOY.md)"
+          exit 1

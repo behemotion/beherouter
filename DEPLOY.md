@@ -45,9 +45,10 @@ picks it up within 10 minutes and ArgoCD syncs it within 2 more, with prune and
 self-heal: a `kubectl edit` is reverted, and nothing is ever pushed to the
 mirror. There is no `helm install` and no `kubectl apply` on this path.
 
-- **Upgrade to a release:** after the release is published (below), set
-  `helmCharts[0].version` in `deploy/kustomization.yaml` to the new chart
-  version. The chart's `appVersion` selects the image.
+- **Upgrade to a release:** nothing to do — the release workflow's last job
+  commits the new chart version to `helmCharts[0].version` in
+  `deploy/kustomization.yaml` (below). The chart's `appVersion` selects the
+  image. By hand it is the same edit: `scripts/bump-deploy-pin.sh <chart version>`.
 - **Change configuration or the registry:** edit [`deploy/values.yaml`](deploy/values.yaml).
   The chart's `registry-lint` hook Job runs first, as an ArgoCD PreSync hook; a
   registry that fails lint fails the sync and the running pod is untouched.
@@ -145,14 +146,18 @@ Releases are tag-driven; the repo-local `/deploy` skill walks the same steps.
    the beherouter version line only). Patch bump by default; minor/major only on
    the owner's explicit ask.
 3. `git tag vX.Y.Z && git push origin vX.Y.Z`. `.github/workflows/release.yml`
-   runs `check → image → chart`: the full gate set on the tagged revision, the
-   tag == `pyproject` == chart `appVersion` == `beherouter --version` gate, the
-   image, the GitHub Release (body = the CHANGELOG section), then the chart.
+   runs `check → image → chart → deploy`: the full gate set on the tagged
+   revision, the tag == `pyproject` == chart `appVersion` == `beherouter
+   --version` gate, the image, the GitHub Release (body = the CHANGELOG
+   section), the chart, then the deploy commit.
 4. Verify: `gh release view vX.Y.Z`; `helm show chart
    oci://ghcr.io/behemotion/charts/beherouter --version <chart version>`; the
    image manifest lists `amd64` and `arm64`.
-5. Deploy it: bump the chart version in `deploy/kustomization.yaml` on `main`
-   (§ First-party above).
+5. The `deploy` job has committed `deploy: beherouter X.Y.Z (chart <version>)`
+   to `main`: `git pull`, then § Verify once ArgoCD has synced (up to 12
+   minutes). The job only moves the pin forward, so a tag on an older line
+   deploys nothing. If the job failed, the release itself is complete — run
+   `scripts/bump-deploy-pin.sh <chart version>`, commit and push.
 
 A failed release: fix on `main`, delete the tag (`git push origin
 :refs/tags/vX.Y.Z`, `git tag -d vX.Y.Z`), re-cut; if the chart already published,
