@@ -134,7 +134,12 @@ def test_serve_accepts_an_empty_registry(tmp_path, monkeypatch):
     from beherouter.gateway import serve
 
     served: dict = {}
-    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: served.update(app=app, **kw))
+
+    async def fake_serve(self, sockets=None):
+        served.update(app=self.config.app, port=self.config.port)
+        self.started = True
+
+    monkeypatch.setattr(uvicorn.Server, "serve", fake_serve)
 
     serve(_empty_registry_file(tmp_path), host="127.0.0.1", port=47100)
 
@@ -153,13 +158,81 @@ def test_serve_takes_over_logging_before_uvicorn(tmp_path, monkeypatch):
 
     calls: list = []
     monkeypatch.setattr(logsetup, "configure", lambda: calls.append("configure"))
-    monkeypatch.setattr(
-        uvicorn, "run", lambda app, **kw: calls.append(("run", kw.get("log_config", "unset")))
-    )
+    async def fake_serve(self, sockets=None):
+        calls.append(("serve", self.config.log_config))
+        self.started = True
+
+    monkeypatch.setattr(uvicorn.Server, "serve", fake_serve)
 
     serve(_empty_registry_file(tmp_path), host="127.0.0.1", port=47100)
 
-    assert calls == ["configure", ("run", None)]
+    assert calls == ["configure", ("serve", None)]
+
+
+def test_serve_builds_the_app_in_the_loop_that_serves_it(tmp_path, monkeypatch):
+    """Attach starts backends holding loop-bound resources (a kept-alive stdio
+    child's pipes and connect task). Built in a loop of its own, as up to 0.2.8,
+    they died with it before the first request. The real-process proof is
+    tests/test_serve_stdio.py; this is the fast in-process one."""
+    monkeypatch.setenv("BEHEROUTER_GATEWAY_TOKEN", "s3cret")
+    import asyncio
+
+    import uvicorn
+
+    from beherouter import gateway
+
+    loops: dict = {}
+    real_build = gateway.build_gateway_app
+
+    async def build(path):
+        loops["build"] = asyncio.get_running_loop()
+        return await real_build(path)
+
+    async def fake_serve(self, sockets=None):
+        loops["serve"] = asyncio.get_running_loop()
+        self.started = True
+
+    monkeypatch.setattr(gateway, "build_gateway_app", build)
+    monkeypatch.setattr(uvicorn.Server, "serve", fake_serve)
+
+    gateway.serve(_empty_registry_file(tmp_path), host="127.0.0.1", port=47100)
+
+    assert loops["build"] is loops["serve"]
+
+
+def test_serve_exits_with_uvicorns_startup_code_when_the_server_never_started(
+    tmp_path, monkeypatch
+):
+    """What uvicorn.run did: a server that never started (port taken) is exit 3."""
+    monkeypatch.setenv("BEHEROUTER_GATEWAY_TOKEN", "s3cret")
+    import uvicorn
+
+    from beherouter.gateway import serve
+
+    async def fake_serve(self, sockets=None):
+        self.started = False
+
+    monkeypatch.setattr(uvicorn.Server, "serve", fake_serve)
+
+    with pytest.raises(SystemExit) as exc:
+        serve(_empty_registry_file(tmp_path), host="127.0.0.1", port=47100)
+    assert exc.value.code == 3
+
+
+def test_serve_returns_cleanly_on_ctrl_c(tmp_path, monkeypatch):
+    """uvicorn re-raises a captured SIGINT after its shutdown; like uvicorn.run,
+    serve() treats it as a clean stop, not a traceback."""
+    monkeypatch.setenv("BEHEROUTER_GATEWAY_TOKEN", "s3cret")
+    import uvicorn
+
+    from beherouter.gateway import serve
+
+    async def fake_serve(self, sockets=None):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(uvicorn.Server, "serve", fake_serve)
+
+    assert serve(_empty_registry_file(tmp_path), host="127.0.0.1", port=47100) is None
 
 
 def test_serve_still_refuses_an_empty_registry_without_a_token(tmp_path, monkeypatch):

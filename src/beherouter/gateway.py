@@ -589,14 +589,35 @@ def serve(
     /healthz so that emptying the registry on purpose does not read to the
     monitor as an outage. Missing auth is the opposite case and still fails at
     boot — see `SharedTokenVerifier.from_env(strict=True)`.
+
+    The app is built and served in ONE event loop. Attach starts backends that
+    hold loop-bound resources (a kept-alive stdio child: its pipes and its
+    connect task belong to the loop that spawned it); built in a loop of its own
+    and closed before uvicorn's, that child died with it and every call to the
+    surface hung or respawned it.
     """
     import asyncio
+    import sys
 
     import uvicorn
+    from uvicorn.main import STARTUP_FAILURE
 
     from .logsetup import configure
 
     configure()
-    # The path, not a loaded dict: the runtime keeps it, to reload from.
-    app = asyncio.run(build_gateway_app(Path(registry_path)))
-    uvicorn.run(app, host=host, port=port, log_config=None)
+
+    async def run() -> bool:
+        # The path, not a loaded dict: the runtime keeps it, to reload from.
+        app = await build_gateway_app(Path(registry_path))
+        server = uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_config=None))
+        await server.serve()
+        return server.started
+
+    # What uvicorn.run did around the server: Ctrl-C is a clean stop, and a
+    # server that never started (port taken) exits with uvicorn's startup code.
+    try:
+        started = asyncio.run(run())
+    except KeyboardInterrupt:
+        return
+    if not started:
+        sys.exit(STARTUP_FAILURE)

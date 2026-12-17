@@ -8,6 +8,20 @@ released is the body of its GitHub Release (`release.yml` extracts it, and the
 auto-generated contributor appendix is appended below it). Releases before
 0.2.0 were not tagged; their history is the git log.
 
+## [Unreleased]
+
+### Fixed
+
+- `beherouter serve` no longer breaks `mcp-stdio` surfaces. It built the gateway
+  app in one event loop and served it from uvicorn's, so the kept-alive stdio
+  child attached at boot died with the first loop: with the dependency set a
+  0.2.8 install resolves today every `tools/call` to such a surface hung (the
+  dead loop's cancelled connect task re-raised into the request); with the
+  locked set the child was silently respawned on the first call. The app is now
+  built and served in one loop. Listing, `health --deep`, `mcp-http` and `cli`
+  surfaces were not affected. Regression test: `tests/test_serve_stdio.py`
+  drives the real `serve` command.
+
 ## [0.2.8] - 2026-11-23
 
 0.2.7 was never tagged; its changes ship in 0.2.8.
