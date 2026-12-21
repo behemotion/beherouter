@@ -20,10 +20,12 @@ from fastmcp.client.transports import ClientTransport, StdioTransport, Streamabl
 from fastmcp.exceptions import ToolError
 from mcp.client.stdio import get_default_environment
 
-from ..errors import Unavailable, UsageError
+from ..errors import AxiError, Unavailable, UsageError
 from ..identity import settle
 from ..models import Backend, ToolDescriptor
 from .backing import McpBacking
+from .cli import _RESERVED
+from .envelope import error_from_envelope, parse_envelope
 
 # Trust-store locations: not credentials, and without them a stdio child talking
 # to a backend behind a private CA fails TLS while the gateway itself succeeds.
@@ -184,6 +186,18 @@ def call_failed(verb: str, e: Exception) -> UsageError | Unavailable:
     return Unavailable(f"backend call '{verb}' failed: {e}", context=context)
 
 
+def tool_rejected(verb: str, e: Exception) -> AxiError:
+    """A backend's isError result. A beheaxi server's error text is its
+    envelope (behesid: `type: busy`, `retry_after_s`); for a reserved code that
+    keeps its class, type and allow-listed context. Anything else stays a
+    UsageError the model should self-correct against: the text is never
+    sniffed beyond parsing it as an envelope."""
+    env = parse_envelope(str(e))
+    if env is not None and env["code"] in _RESERVED:
+        return error_from_envelope(_RESERVED[env["code"]], f"backend refused '{verb}'", env)
+    return UsageError(f"backend rejected '{verb}': {e}")
+
+
 class MCPClientExecutor:
     """Forward calls over an already-connected client."""
 
@@ -216,7 +230,7 @@ class MCPClientExecutor:
             # silently, which is the failure mode this file has already been
             # bitten by twice (_payload's {"result": null}, the
             # action-parameterized default forwarding in _make_pinned_tool).
-            raise UsageError(f"backend rejected '{verb}': {e}") from e
+            raise tool_rejected(verb, e) from e
         except Exception as e:
             raise call_failed(verb, e) from e
         return envelope(res, _payload(res))
@@ -262,7 +276,7 @@ class ReconnectingMCPExecutor:
             async with Client(transport) as client:
                 res = await client.call_tool(verb, args)
         except ToolError as e:
-            raise UsageError(f"backend rejected '{verb}': {e}") from e
+            raise tool_rejected(verb, e) from e
         except Exception as e:
             raise call_failed(verb, e) from e
         return envelope(res, _payload(res))

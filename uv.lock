@@ -151,7 +151,7 @@ wheels = [
 [[package]]
 name = "beheaxi"
 version = "0.1.2"
-source = { git = "https://github.com/behemotion/beheaxi?rev=v0.1.2#bf192870a5e9c35890973fb75ddd51b44527f76b" }
+source = { git = "https://github.com/behemotion/beheaxi?rev=v0.1.2#aafc3df2806a780c62e16a9ead13e586068e9e08" }
 dependencies = [
     { name = "jsonschema" },
     { name = "rich" },

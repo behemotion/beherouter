@@ -328,3 +328,35 @@ async def test_cli_executor_empty_stdout_is_an_empty_object(tmp_path):
     script.write_text("")
     ex = CLIExecutor("quiet", f"{sys.executable} {script}", {"noop": {}})
     assert await ex.run("noop", {}) == {}
+
+
+async def test_a_busy_refusal_keeps_its_envelope(tmp_path):
+    """behesid's admission refusal: exit 6, the envelope on stderr (spec 2026-12-09)."""
+    import json
+    import sys
+
+    from beherouter.outcomes import EXECUTE, Outcome, classify
+
+    env = {"error": {"type": "busy", "title": "the server is busy", "code": 6,
+                     "context": {"limit": "max_concurrent_runs", "in_flight": 1,
+                                 "retry_after_s": 7}}}
+    script = tmp_path / "busy.py"
+    script.write_text(
+        f"import sys\nsys.stderr.write({json.dumps(json.dumps(env))})\nsys.exit(6)\n"
+    )
+    ex = CLIExecutor("sid", f"{sys.executable} {script}", {"run": {}})
+    with pytest.raises(Unavailable) as caught:
+        await ex.run("run", {})
+    assert caught.value.envelope()["error"]["type"] == "busy"
+    assert caught.value.context["retry_after_s"] == 7
+    assert classify(caught.value, EXECUTE) == Outcome("refused", "backend_busy")
+
+
+async def test_a_reserved_exit_without_an_envelope_keeps_the_stderr_text(tmp_path):
+    import sys
+
+    script = tmp_path / "down.py"
+    script.write_text("import sys\nsys.stderr.write('db down')\nsys.exit(6)\n")
+    ex = CLIExecutor("sid", f"{sys.executable} {script}", {"run": {}})
+    with pytest.raises(Unavailable, match="exited 6: db down"):
+        await ex.run("run", {})

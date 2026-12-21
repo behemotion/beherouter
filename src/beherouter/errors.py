@@ -34,6 +34,10 @@ REASONS: dict[str, str] = {
     "bad_arguments": "tool_error",
     "edition_unsupported": "tool_error",
     "backend_rejected": "tool_error",
+    # A backend refusing for capacity (beheaxi `type: busy`, e.g. behesid's
+    # admission limits). Refused, not unavailable: it is not an outage, and the
+    # agent should wait `retry_after_s` and retry. The gateway never retries.
+    "backend_busy": "refused",
     "backend_unavailable": "unavailable",
     "timeout": "timeout",
     "internal": "internal",

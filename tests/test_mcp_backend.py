@@ -717,3 +717,55 @@ async def test_a_reconnecting_executors_tool_error_is_a_usage_error(monkeypatch)
     executor = mcp_backend.ReconnectingMCPExecutor(build_transport(backing))
     with pytest.raises(UsageError, match="backend rejected 'ping': no such project"):
         await executor.run("ping", {})
+
+
+_BUSY_TEXT = (
+    '{"error": {"type": "busy", "title": "the server is busy", "code": 6, '
+    '"context": {"limit": "max_concurrent_runs", "in_flight": 1, "retry_after_s": 5}}}'
+)
+
+
+async def test_a_tool_error_envelope_keeps_its_type_and_context():
+    from fastmcp.exceptions import ToolError
+
+    ex = MCPClientExecutor(_RaisingClient(ToolError(_BUSY_TEXT)))
+    with pytest.raises(Unavailable) as caught:
+        await ex.run("behesid_run", {})
+    assert caught.value.envelope()["error"]["type"] == "busy"
+    assert caught.value.context["retry_after_s"] == 5
+    assert caught.value.context["reason"] == "backend_busy"
+
+
+async def test_a_tool_error_envelope_with_a_domain_code_stays_rejected():
+    from fastmcp.exceptions import ToolError
+
+    text = '{"error": {"type": "findings", "title": "t", "code": 10}}'
+    ex = MCPClientExecutor(_RaisingClient(ToolError(text)))
+    with pytest.raises(UsageError, match="backend rejected 't'"):
+        await ex.run("t", {})
+
+
+async def test_a_reconnecting_executor_keeps_a_busy_envelope(monkeypatch):
+    from fastmcp.exceptions import ToolError
+
+    from beherouter.backends import mcp as mcp_backend
+
+    class FakeClient:
+        def __init__(self, transport):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def call_tool(self, verb, args):
+            raise ToolError(_BUSY_TEXT)
+
+    monkeypatch.setattr(mcp_backend, "Client", FakeClient)
+    backing = McpBacking(name="demo", transport="http", url="https://backend.test/mcp")
+    executor = mcp_backend.ReconnectingMCPExecutor(build_transport(backing))
+    with pytest.raises(Unavailable) as caught:
+        await executor.run("ping", {})
+    assert caught.value.envelope()["error"]["type"] == "busy"

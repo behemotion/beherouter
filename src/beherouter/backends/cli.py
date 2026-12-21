@@ -20,6 +20,7 @@ from ..manifest import validate_manifest
 from ..models import Backend, ToolDescriptor
 from ..naming import detect_collisions, flatten
 from .backing import CliBacking
+from .envelope import error_from_envelope, parse_envelope
 
 
 def _describe(cmd: str) -> dict:
@@ -119,9 +120,18 @@ def _exit_error(tool: str, verb: str, code: int, stderr: str) -> Exception:
     Only reached for codes < DOMAIN_EXIT_FLOOR; `run()` returns domain codes as
     data instead, because a domain failure is a result the agent should read,
     not a transport fault that should abort the call.
+
+    A beheaxi CLI writes its error envelope to stderr under `--json`; when it
+    did, its type and allow-listed context travel on (`envelope.py`) — that is
+    how a `busy` refusal's `retry_after_s` reaches the agent. The class still
+    follows the exit code.
     """
     cls = _RESERVED.get(code, Unavailable)
-    return cls(f"'{tool}': verb '{verb}' exited {code}: {stderr}")
+    prefix = f"'{tool}': verb '{verb}' exited {code}"
+    env = parse_envelope(stderr)
+    if env is not None:
+        return error_from_envelope(cls, prefix, env)
+    return cls(f"{prefix}: {stderr}")
 
 
 class CLIExecutor:
