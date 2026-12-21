@@ -135,6 +135,19 @@ probe = "health"
   [behecheck.config]
   cmd = "behecheck-mcp"
 
+[behemath]
+plugin = "mcp-stdio"
+pinned = [
+  "behemath_calculate",
+  "behemath_check",
+  "behemath_aggregate",
+  "behemath_convert",
+  "behemath_health",
+]
+probe = "behemath_health"
+  [behemath.config]
+  cmd = "behemath-mcp"
+
 [behesid]
 plugin = "beheaxi-cli"
 probe = "inspect"            # read-only; reads the model directory
@@ -192,6 +205,36 @@ pinned = ["validate", "inspect", "run", "series"]   # optional: bare verbs
 - **`behesid_backtest`** (0.1.7, CLI verb `backtest`) is read-only and served by
   a `--read-only` server; it is found by `search_tools`. Pin it only if your
   deployment wants it published.
+
+### Attaching behemath
+
+The entry above is a copy of `behemath/contrib/beherouter/registry.toml`, which
+is the authority: behemath's `tests/test_gateway_contract.py` fails when its
+pins drift from behemath's catalogue. Take the entry from that file, not from
+this page. Proven through plain `beherouter serve` from `v0.2.9` on
+(behemath's `scripts/beherouter_smoke.sh`).
+
+- **Nothing to provision.** No credential, no URL, no state. All 34 tools are
+  read-only (`readOnlyHint: true`).
+- **Names pass through unchanged**: every tool already carries the
+  `behemath_` prefix. The five pinned tools are published; the other 29 are
+  reached through `search_tools` and `run_tool`.
+- **A venv of its own.** `behemath[mcp]` needs `fastmcp>=4.1.2,<5` and the
+  gateway caps `fastmcp<4`, so they cannot share an environment. Install
+  `behemath-mcp` in its own venv in the image, as the `Containerfile` ships
+  `plane-mcp-server` in `/opt/plane-mcp`, and give `cmd` the absolute path.
+- **Timeouts.** `call_timeout_s` on the entry (or `BEHEROUTER_CALL_TIMEOUT_S`),
+  if set, must be longer than behemath's `BEHEMATH_TIME_LIMIT_S` (default
+  10 s), or the gateway gives up before behemath answers `limit_exceeded`.
+- **Sizing.** Each replica starts its own `behemath-mcp`, which keeps
+  `BEHEMATH_WORKERS` (default 2) symbolic worker processes, each with a memory
+  limit. Count them when sizing a pod.
+- **A domain failure is data, not a tool error**:
+  `{"result": {"ok": false, "error": {"code": "math_error", …}}}`. The codes
+  are `invalid_input`, `math_error` and `limit_exceeded`.
+- **Request log.** `behemath-mcp` writes one JSON line per call to stderr
+  (tool, duration, ok, code; no argument values). Under `mcp-stdio` they
+  appear in the gateway's log stream, untagged.
 
 ## Sources: `openapi`
 

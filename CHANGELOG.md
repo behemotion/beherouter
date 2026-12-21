@@ -28,6 +28,9 @@ auto-generated contributor appendix is appended below it). Releases before
 - `docs/PLUGINS.md`: attaching behesid 0.1.6+ (busy refusals, 32-character
   bearer and a `beherouter` client name, the Host check, the stdio request log,
   `behesid_backtest`).
+- `docs/PLUGINS.md`: a `[behemath]` example entry and "Attaching behemath"
+  (own venv against the `fastmcp<4` cap, timeouts above
+  `BEHEMATH_TIME_LIMIT_S`, worker sizing, domain failures as data).
 
 ## [0.2.10] - 2026-12-21
 
