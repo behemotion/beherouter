@@ -314,8 +314,9 @@ from the beheaxi envelope). `context` names what was *required*, never what the 
 | `unknown_tool` | `not_found` | name not in the catalogue | `suggestions` |
 | `bad_arguments` | `tool_error` | arguments failed the schema or argument preparation | none |
 | `edition_unsupported` | `tool_error` | backend guard (Plane CE) | none |
-| `backend_rejected` | `tool_error` | backend refused: an MCP `isError` result, or an HTTP 4xx | `status` when known |
-| `backend_unavailable` | `unavailable` | backend HTTP 5xx or transport failure | `status` when known |
+| `backend_rejected` | `tool_error` | backend refused: an MCP `isError` result, an HTTP 4xx, or a backend's beheaxi envelope with a reserved code other than 6 (cli stderr or MCP error text) | `status` when known |
+| `backend_busy` | `refused` | backend refused for capacity: its beheaxi envelope says `type: busy` (behesid admission limits); the agent retries, the gateway never does | `retry_after_s`, `limit`, `in_flight` or `reserved_bytes`, as the backend sent them |
+| `backend_unavailable` | `unavailable` | backend HTTP 5xx, transport failure, or a backend's beheaxi envelope with code 6 that is not `busy` | `status` when known |
 | `timeout` | `timeout` | `call_timeout_s` expired | `limit_s` |
 | `internal` | `internal` | a beherouter bug (logged with traceback) | none |
 

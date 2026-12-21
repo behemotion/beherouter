@@ -8,6 +8,27 @@ released is the body of its GitHub Release (`release.yml` extracts it, and the
 auto-generated contributor appendix is appended below it). Releases before
 0.2.0 were not tagged; their history is the git log.
 
+## [Unreleased]
+
+### Changed
+
+- A backend's beheaxi error envelope on a reserved code (`beheaxi-cli` stderr,
+  an `mcp-*` tool error's text) now reaches the agent as structure: its `type`
+  and allow-listed `context`. A behesid busy refusal arrives as `type: busy`,
+  reason `backend_busy` (outcome `refused`), with `retry_after_s` and `limit`,
+  `in_flight` or `reserved_bytes`. An MCP tool error carrying a reserved-code
+  envelope now takes that code's class (busy: `Unavailable`, exit 6) instead
+  of `UsageError`. Such errors are always tagged `backend_busy`,
+  `backend_unavailable` or `backend_rejected`, never `internal`; only
+  `retry_after_s`, `limit`, `in_flight` and `reserved_bytes` are copied from
+  the backend. The gateway never retries.
+
+### Documentation
+
+- `docs/PLUGINS.md`: attaching behesid 0.1.6+ (busy refusals, 32-character
+  bearer and a `beherouter` client name, the Host check, the stdio request log,
+  `behesid_backtest`).
+
 ## [0.2.10] - 2026-12-21
 
 ### Fixed

@@ -165,6 +165,34 @@ pinned = ["validate", "inspect", "run", "series"]   # optional: bare verbs
   backend gets attached today; curated is how its knowledge stops living in one
   operator's registry file.
 
+### Attaching behesid (0.1.6 and later)
+
+- **Busy refusals reach the agent.** With admission limits set
+  (`max_concurrent_runs`, `max_mem_total`) behesid refuses a long call at once
+  instead of queueing it. The gateway keeps behesid's envelope: the agent sees
+  `type: busy`, reason `backend_busy`, and `context` `limit`, `in_flight` or
+  `reserved_bytes`, and `retry_after_s`. The gateway never retries; the agent
+  waits `retry_after_s` and calls again. This holds for any backend's beheaxi
+  envelope on a reserved code (`beheaxi-cli` stderr, an `mcp-*` tool error).
+  Only those four context keys are copied from a backend. The stderr (or the
+  tool error's text) must be exactly the envelope; anything else stays message
+  text, as before.
+- **Tokens.** Over `mcp-http`, behesid refuses a bearer shorter than 32
+  characters at startup. Give the gateway its own client in behesid's tokens
+  file (`BEHESID_MCP_TOKENS_FILE`, lines `<client>:<token>`), e.g.
+  `beherouter:<token>`, so behesid's request log and stored runs
+  (`caller.client`) show the call came through the gateway.
+- **Host check.** `behesid-mcp` bound to loopback accepts only loopback `Host`
+  headers; reaching it at `http://127.0.0.1:47160/mcp` is unaffected. Reaching
+  it by a hostname needs that host in behesid's `mcp_allowed_hosts`.
+- **Request log.** `behesid-mcp` writes one JSON line per `tools/call` to
+  stderr. Under `mcp-stdio` the child inherits the gateway's stderr, so those
+  lines appear in the gateway's own log stream, untagged. They hold no argument
+  values.
+- **`behesid_backtest`** (0.1.7, CLI verb `backtest`) is read-only and served by
+  a `--read-only` server; it is found by `search_tools`. Pin it only if your
+  deployment wants it published.
+
 ## Sources: `openapi`
 
 A customer's REST API, attached from its OpenAPI document with no MCP server and
