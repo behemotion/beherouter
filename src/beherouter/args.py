@@ -6,6 +6,7 @@ forwarded whatever it was given — so the `archive=True`-on-`create` failure
 tail. Both paths now call `prepare_args`.
 """
 
+import copy
 import keyword
 import re
 from typing import Any
@@ -95,6 +96,44 @@ def normalize_args(schema: dict) -> list[tuple[str, str, Any, bool, Any]]:
         seen.add(param)
         out.append((wire, param, py_type, is_required, default))
     return out
+
+
+def published_parameters(schema: dict) -> dict | None:
+    """The backend's own inputSchema, republished verbatim but for arg renames.
+
+    Returns None for the beheaxi-manifest dialect (and an empty schema): those
+    descriptors have no JSON Schema to pass through and keep the synthesized
+    schema `surface._make_pinned_tool` builds.
+
+    A synthesized signature carries only a Python annotation and a default, so
+    FastMCP's regeneration of `inputSchema` from it dropped everything else —
+    `anyOf`/`oneOf` unions and type lists, `enum`, nested `items` schemas,
+    `$defs`/`$ref`, constraints, defaults and every argument `description`
+    (handoff 2026-12-20: an LLM, shown no type for a `dict` argument, serialized
+    it into a JSON string and the backend rejected 57 calls). This deep copy
+    keeps all of it; the only change is renaming each `properties` key whose
+    wire name `param_name()` alters to the same parameter name `normalize_args`
+    assigns (de-duplication suffixes included), in `required` too — the
+    published names must equal the signature's parameter names or FastMCP
+    refuses the call. The signature itself is unchanged: FastMCP still binds
+    and validates calls against it, and `prepare_args` maps the names back to
+    the wire names the backend expects.
+    """
+    if not schema or not is_json_schema(schema):
+        return None
+    published = copy.deepcopy(schema)
+    renames = {wire: param for wire, param, _t, _r, _d in normalize_args(schema) if wire != param}
+    if not renames:
+        return published
+    # renames is non-empty only when normalize_args iterated a real properties
+    # dict, so the key exists and holds one here.
+    published["properties"] = {
+        renames.get(name, name): spec for name, spec in published["properties"].items()
+    }
+    required = published.get("required")
+    if isinstance(required, list):
+        published["required"] = [renames.get(name, name) for name in required]
+    return published
 
 
 def _is_closed(schema: dict) -> bool:

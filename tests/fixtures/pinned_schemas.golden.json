@@ -36,11 +36,33 @@
      "type": "string"
     },
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "list_pages",
+      "search_pages",
+      "add_pages",
+      "remove_page",
+      "list_members",
+      "add_member",
+      "update_member",
+      "remove_member"
+     ],
      "type": "string"
     },
     "archive_pages": {
-     "default": null,
-     "title": "Archive Pages"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "collection_id": {
      "default": "",
@@ -83,8 +105,15 @@
      "type": "string"
     },
     "sort_order": {
-     "default": null,
-     "title": "Sort Order"
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "user_id": {
      "default": "",
@@ -115,6 +144,15 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "list_workitems",
+      "manage_workitems"
+     ],
      "type": "string"
     },
     "contract_status": {
@@ -218,6 +256,15 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "get_values",
+      "set_values"
+     ],
      "type": "string"
     },
     "cursor": {
@@ -253,16 +300,37 @@
      "type": "string"
     },
     "is_active": {
-     "default": null,
-     "title": "Is Active"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "is_multi": {
-     "default": null,
-     "title": "Is Multi"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "is_required": {
-     "default": null,
-     "title": "Is Required"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "options": {
      "default": "",
@@ -313,6 +381,13 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete"
+     ],
      "type": "string"
     },
     "cursor": {
@@ -376,6 +451,19 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "list_workitems",
+      "manage_workitems",
+      "transfer_workitems",
+      "complete",
+      "archive",
+      "unarchive"
+     ],
      "type": "string"
     },
     "add_ids": {
@@ -440,6 +528,7 @@
     },
     "pql": {
      "default": "",
+     "description": "Optional Plane Query Language (PQL) filter. Examples: `priority = \"urgent\" AND assignee = currentUser()`, `stateGroup IN openStates() AND isOverdue()`. UUID fields (project, assignee, state, label, cycle, module, type, milestone, createdBy) need UUIDs \u2014 resolve a name to its UUID first if you only have a name or short identifier (e.g. `LSS` \u2192 `project list` and match `identifier` to get `id`). Call `get_pql_reference` for full PQL syntax before composing complex queries.",
      "type": "string"
     },
     "project_id": {
@@ -488,6 +577,10 @@
    "properties": {
     "detail": {
      "default": "full",
+     "enum": [
+      "brief",
+      "full"
+     ],
      "type": "string"
     }
    },
@@ -512,6 +605,16 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "list_projects",
+      "add_projects",
+      "remove_projects"
+     ],
      "type": "string"
     },
     "cursor": {
@@ -579,6 +682,13 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete"
+     ],
      "type": "string"
     },
     "cursor": {
@@ -622,8 +732,15 @@
      "type": "string"
     },
     "status": {
-     "default": null,
-     "title": "Status"
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "workitem_id": {
      "default": "",
@@ -654,6 +771,13 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete"
+     ],
      "type": "string"
     },
     "color": {
@@ -697,8 +821,15 @@
      "type": "string"
     },
     "sort_order": {
-     "default": null,
-     "title": "Sort Order"
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     }
    },
    "required": [
@@ -725,6 +856,13 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "me",
+      "list_workspace",
+      "list_project",
+      "list_roles",
+      "retrieve_role"
+     ],
      "type": "string"
     },
     "cursor": {
@@ -744,12 +882,26 @@
      "type": "string"
     },
     "is_active": {
-     "default": null,
-     "title": "Is Active"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "is_bot": {
-     "default": null,
-     "title": "Is Bot"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "last_name": {
      "default": "",
@@ -804,6 +956,15 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "list_workitems",
+      "manage_workitems"
+     ],
      "type": "string"
     },
     "add_ids": {
@@ -871,6 +1032,17 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "list_workitems",
+      "manage_workitems",
+      "archive",
+      "unarchive"
+     ],
      "type": "string"
     },
     "add_ids": {
@@ -931,6 +1103,7 @@
     },
     "pql": {
      "default": "",
+     "description": "Optional Plane Query Language (PQL) filter. Examples: `priority = \"urgent\" AND assignee = currentUser()`, `stateGroup IN openStates() AND isOverdue()`. UUID fields (project, assignee, state, label, cycle, module, type, milestone, createdBy) need UUIDs \u2014 resolve a name to its UUID first if you only have a name or short identifier (e.g. `LSS` \u2192 `project list` and match `identifier` to get `id`). Call `get_pql_reference` for full PQL syntax before composing complex queries.",
      "type": "string"
     },
     "project_id": {
@@ -978,10 +1151,29 @@
    "additionalProperties": false,
    "properties": {
     "access": {
-     "default": null,
-     "title": "Access"
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "archive",
+      "delete",
+      "set_collection",
+      "list_workitem_pages",
+      "attach_to_workitem",
+      "detach_from_workitem"
+     ],
      "type": "string"
     },
     "archive": {
@@ -1013,8 +1205,15 @@
      "type": "string"
     },
     "is_locked": {
-     "default": null,
-     "title": "Is Locked"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "name": {
      "default": "",
@@ -1069,6 +1268,18 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "archive",
+      "unarchive",
+      "worklog_summary",
+      "get_features",
+      "update_features"
+     ],
      "type": "string"
     },
     "archive_in": {
@@ -1088,8 +1299,15 @@
      "type": "string"
     },
     "cycles": {
-     "default": null,
-     "title": "Cycles"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "default_assignee": {
      "default": "",
@@ -1112,8 +1330,15 @@
      "type": "string"
     },
     "epics": {
-     "default": null,
-     "title": "Epics"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "estimate": {
      "default": "",
@@ -1132,36 +1357,78 @@
      "type": "string"
     },
     "intakes": {
-     "default": null,
-     "title": "Intakes"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "is_time_tracking_enabled": {
-     "default": null,
-     "title": "Is Time Tracking Enabled"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "modules": {
-     "default": null,
-     "title": "Modules"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "name": {
      "default": "",
      "type": "string"
     },
     "network": {
-     "default": null,
-     "title": "Network"
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "order_by": {
      "default": "",
      "type": "string"
     },
     "pages": {
-     "default": null,
-     "title": "Pages"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "parallel_cycles": {
-     "default": null,
-     "title": "Parallel Cycles"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "per_page": {
      "default": 0,
@@ -1176,24 +1443,52 @@
      "type": "string"
     },
     "project_updates": {
-     "default": null,
-     "title": "Project Updates"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "timezone": {
      "default": "",
      "type": "string"
     },
     "views": {
-     "default": null,
-     "title": "Views"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "workflows": {
-     "default": null,
-     "title": "Workflows"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "workitem_types": {
-     "default": null,
-     "title": "Workitem Types"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     }
    },
    "required": [
@@ -1220,6 +1515,17 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "link",
+      "list_points",
+      "create_points",
+      "update_point",
+      "delete_point"
+     ],
      "type": "string"
     },
     "description": {
@@ -1243,8 +1549,15 @@
      "type": "string"
     },
     "key": {
-     "default": null,
-     "title": "Key"
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "last_used": {
      "default": true,
@@ -1295,6 +1608,17 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "get_changelog",
+      "update_changelog",
+      "list_workitems",
+      "manage_workitems"
+     ],
      "type": "string"
     },
     "add_ids": {
@@ -1322,8 +1646,15 @@
      "type": "string"
     },
     "is_prerelease": {
-     "default": null,
-     "title": "Is Prerelease"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "lead_id": {
      "default": "",
@@ -1386,6 +1717,14 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "create",
+      "update",
+      "delete",
+      "attach",
+      "detach"
+     ],
      "type": "string"
     },
     "color": {
@@ -1417,8 +1756,15 @@
      "type": "string"
     },
     "sort_order": {
-     "default": null,
-     "title": "Sort Order"
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     }
    },
    "required": [
@@ -1445,6 +1791,13 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete"
+     ],
      "type": "string"
     },
     "commit_hash": {
@@ -1500,6 +1853,13 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete"
+     ],
      "type": "string"
     },
     "color": {
@@ -1511,8 +1871,15 @@
      "type": "string"
     },
     "default": {
-     "default": null,
-     "title": "Default"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "description": {
      "default": "",
@@ -1543,8 +1910,15 @@
      "type": "string"
     },
     "sequence": {
-     "default": null,
-     "title": "Sequence"
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "state_id": {
      "default": "",
@@ -1575,6 +1949,12 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "create",
+      "update",
+      "delete"
+     ],
      "type": "string"
     },
     "description": {
@@ -1626,6 +2006,12 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "create",
+      "update",
+      "delete"
+     ],
      "type": "string"
     },
     "cursor": {
@@ -1681,6 +2067,20 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "list_archived",
+      "retrieve",
+      "retrieve_by_identifier",
+      "search",
+      "count",
+      "create",
+      "update",
+      "delete",
+      "archive",
+      "manage_assignee",
+      "manage_label"
+     ],
      "type": "string"
     },
     "add_label_id": {
@@ -1696,8 +2096,18 @@
      "type": "boolean"
     },
     "assignees": {
-     "default": null,
-     "title": "Assignees"
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "cursor": {
      "default": "",
@@ -1736,12 +2146,29 @@
      "type": "string"
     },
     "is_draft": {
-     "default": null,
-     "title": "Is Draft"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "labels": {
-     "default": null,
-     "title": "Labels"
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "name": {
      "default": "",
@@ -1765,6 +2192,7 @@
     },
     "pql": {
      "default": "",
+     "description": "Optional Plane Query Language (PQL) filter. Examples: `priority = \"urgent\" AND assignee = currentUser()`, `stateGroup IN openStates() AND isOverdue()`. UUID fields (project, assignee, state, label, cycle, module, type, milestone, createdBy) need UUIDs \u2014 resolve a name to its UUID first if you only have a name or short identifier (e.g. `LSS` \u2192 `project list` and match `identifier` to get `id`). Call `get_pql_reference` for full PQL syntax before composing complex queries.",
      "type": "string"
     },
     "priority": {
@@ -1844,6 +2272,10 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve"
+     ],
      "type": "string"
     },
     "activity_id": {
@@ -1891,6 +2323,13 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "read",
+      "download_url",
+      "upload_from_url",
+      "delete"
+     ],
      "type": "string"
     },
     "attachment_id": {
@@ -1942,6 +2381,13 @@
      "type": "string"
     },
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete"
+     ],
      "type": "string"
     },
     "comment_html": {
@@ -2001,6 +2447,13 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete"
+     ],
      "type": "string"
     },
     "cursor": {
@@ -2052,6 +2505,22 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "create",
+      "update",
+      "delete",
+      "manage_type_properties",
+      "list_options",
+      "retrieve_option",
+      "create_option",
+      "update_option",
+      "delete_option",
+      "get_value",
+      "set_value",
+      "delete_value"
+     ],
      "type": "string"
     },
     "attach_ids": {
@@ -2095,20 +2564,48 @@
      "type": "string"
     },
     "is_active": {
-     "default": null,
-     "title": "Is Active"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "is_default": {
-     "default": null,
-     "title": "Is Default"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "is_multi": {
-     "default": null,
-     "title": "Is Multi"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "is_required": {
-     "default": null,
-     "title": "Is Required"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "name": {
      "default": "",
@@ -2143,8 +2640,27 @@
      "type": "string"
     },
     "value": {
-     "default": "",
-     "title": "Value"
+     "anyOf": [
+      {
+       "type": "string"
+      },
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "integer"
+      },
+      {
+       "type": "number"
+      },
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      }
+     ],
+     "default": ""
     },
     "workitem_id": {
      "default": "",
@@ -2183,6 +2699,15 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "create",
+      "delete",
+      "list_definitions",
+      "create_definition",
+      "update_definition",
+      "delete_definition"
+     ],
      "type": "string"
     },
     "color": {
@@ -2198,12 +2723,26 @@
      "type": "string"
     },
     "is_active": {
-     "default": null,
-     "title": "Is Active"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "is_default": {
-     "default": null,
-     "title": "Is Default"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "is_dependency": {
      "default": false,
@@ -2242,8 +2781,18 @@
      "type": "string"
     },
     "workitem_ids": {
-     "default": null,
-     "title": "Workitem Ids"
+     "anyOf": [
+      {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     }
    },
    "required": [
@@ -2270,6 +2819,15 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "list",
+      "retrieve",
+      "resolve",
+      "create",
+      "update",
+      "delete",
+      "import_to_project"
+     ],
      "type": "string"
     },
     "cursor": {
@@ -2289,8 +2847,15 @@
      "type": "string"
     },
     "is_active": {
-     "default": null,
-     "title": "Is Active"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "name": {
      "default": "",
@@ -2341,31 +2906,77 @@
    "additionalProperties": false,
    "properties": {
     "action": {
+     "enum": [
+      "get_features",
+      "update_features"
+     ],
      "type": "string"
     },
     "customers": {
-     "default": null,
-     "title": "Customers"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "initiatives": {
-     "default": null,
-     "title": "Initiatives"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "pi": {
-     "default": null,
-     "title": "Pi"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "project_grouping": {
-     "default": null,
-     "title": "Project Grouping"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "teams": {
-     "default": null,
-     "title": "Teams"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     },
     "wiki": {
-     "default": null,
-     "title": "Wiki"
+     "anyOf": [
+      {
+       "type": "boolean"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null
     }
    },
    "required": [

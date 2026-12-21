@@ -170,18 +170,9 @@
         },
         "description": "Ping it.",
         "inputSchema": {
-          "additionalProperties": false,
           "properties": {
             "n": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "type": "integer"
             }
           },
           "type": "object"

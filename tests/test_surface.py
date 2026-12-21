@@ -877,3 +877,143 @@ def test_the_redaction_filter_is_installed_once():
     _install_redaction()
     filters = logging.getLogger("fastmcp.server.server").filters
     assert sum(isinstance(f, _RedactInvalidArguments) for f in filters) == 1
+
+
+# --- Pinned tools republish the backend's inputSchema verbatim (handoff 2026-12-20) ---
+#
+# A synthesized signature carries only a Python annotation and a default, so
+# FastMCP's regeneration dropped unions, enums, item schemas, constraints and
+# every argument description. JSON-Schema descriptors now publish the backend's
+# own schema (argument renames aside); the signature stays for call binding.
+
+
+def _json_schema_surface(schema, executor=None, name="run_query"):
+    from beherouter.models import Backend, ToolDescriptor
+
+    d = ToolDescriptor(
+        name=name, verb=name, summary="s", schema=schema, pinned=True, mutating=None
+    )
+    return build_surface(
+        Backend(name="js", kind="mcp", descriptors=[d], executor=executor or _Echo())
+    )
+
+
+BACKEND_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "query": {"type": "string", "description": "SQL to run"},
+        "params": {
+            "anyOf": [{"additionalProperties": True, "type": "object"}, {"type": "null"}],
+            "default": None,
+        },
+        "action": {"type": "string", "enum": ["list", "create"], "description": "what to do"},
+        "tasks": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"name": {"type": "string"}},
+                "required": ["name"],
+            },
+        },
+        "page_size": {"type": "integer", "exclusiveMinimum": 0, "default": 50},
+    },
+    "required": ["query"],
+}
+
+
+async def test_pinned_tool_publishes_the_backend_schema_verbatim():
+    surface = _json_schema_surface(BACKEND_SCHEMA)
+    async with Client(surface) as c:
+        tool = {t.name: t for t in await c.list_tools()}["run_query"]
+    props = tool.inputSchema["properties"]
+    assert props["query"] == BACKEND_SCHEMA["properties"]["query"]
+    assert props["params"] == BACKEND_SCHEMA["properties"]["params"]  # union kept
+    assert props["action"] == BACKEND_SCHEMA["properties"]["action"]  # enum + description
+    assert props["tasks"] == BACKEND_SCHEMA["properties"]["tasks"]  # nested items
+    assert props["page_size"] == BACKEND_SCHEMA["properties"]["page_size"]  # constraint
+    assert tool.inputSchema["required"] == ["query"]
+
+
+async def test_pinned_tool_call_forwards_a_dict_argument_unchanged():
+    """The reported failure: an LLM sent a dict arg as a JSON string because
+    the published schema carried no type. With the backend's schema published,
+    a dict call must reach the executor as a dict."""
+    calls = {}
+
+    class RecordingExecutor:
+        async def run(self, verb, args, *, identity=None):
+            calls["args"] = args
+            return {"ok": True}
+
+    surface = _json_schema_surface(BACKEND_SCHEMA, executor=RecordingExecutor())
+    async with Client(surface) as c:
+        await c.call_tool("run_query", {"query": "SELECT 1", "params": {"fin": "x"}})
+    assert calls["args"] == {"query": "SELECT 1", "params": {"fin": "x"}}
+
+
+async def test_pinned_tool_publishes_renamed_args_and_forwards_wire_names():
+    """JSON-Schema dialect version of the flag-name rename: the published
+    names must equal the signature's parameter names or FastMCP refuses the
+    call, and the backend must still receive its own wire names."""
+    calls = {}
+
+    class RecordingExecutor:
+        async def run(self, verb, args, *, identity=None):
+            calls["args"] = args
+            return {"ok": True}
+
+    schema = {
+        "type": "object",
+        "properties": {
+            "--flag-name": {"type": "string", "description": "the flag"},
+            "plain": {"type": "string"},
+        },
+        "required": ["--flag-name"],
+    }
+    surface = _json_schema_surface(schema, executor=RecordingExecutor(), name="flagged")
+    async with Client(surface) as c:
+        tool = {t.name: t for t in await c.list_tools()}["flagged"]
+        assert set(tool.inputSchema["properties"]) == {"flag_name", "plain"}
+        assert tool.inputSchema["required"] == ["flag_name"]
+        assert tool.inputSchema["properties"]["flag_name"]["description"] == "the flag"
+        await c.call_tool("flagged", {"flag_name": "x", "plain": "y"})
+    assert calls["args"] == {"--flag-name": "x", "plain": "y"}
+
+
+async def test_manifest_dialect_keeps_the_synthesized_schema():
+    """beheaxi manifest descriptors have no JSON Schema to pass through."""
+    from beherouter.models import Backend, ToolDescriptor
+
+    d = ToolDescriptor(
+        name="demo_attach",
+        verb="attach",
+        summary="attach a thing",
+        schema={
+            "tool": {"name": "tool", "type": "string", "required": True},
+            "--kind": {"name": "--kind", "type": "string", "required": False},
+        },
+        pinned=True,
+        mutating=True,
+    )
+    surface = build_surface(
+        Backend(name="demo", kind="mcp", descriptors=[d], executor=_Echo())
+    )
+    async with Client(surface) as c:
+        tool = {t.name: t for t in await c.list_tools()}["demo_attach"]
+        props = tool.inputSchema["properties"]
+        assert set(props) == {"tool", "kind"}
+        # the manifest's own keys must not leak into the published schema
+        assert "name" not in props["tool"]
+        assert "required" not in props["tool"]
+        res = await c.call_tool("demo_attach", {"tool": "x", "kind": "cli"})
+    assert res.data["result"]["entries"][1] == {"tool": "x", "--kind": "cli"}
+
+
+async def test_describe_tool_and_the_pinned_listing_agree():
+    """The lean profile serves describe_tool from the descriptor schema; for a
+    pinned tool without renames the two must now say the same thing."""
+    surface = _json_schema_surface(BACKEND_SCHEMA)
+    async with Client(surface) as c:
+        tool = {t.name: t for t in await c.list_tools()}["run_query"]
+        described = (await c.call_tool("describe_tool", {"name": "run_query"})).data
+    assert described["args"] == tool.inputSchema

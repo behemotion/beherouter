@@ -14,9 +14,11 @@ from typing import Any
 from fastmcp import FastMCP
 from fastmcp.exceptions import NotFoundError, ValidationError
 from fastmcp.server.middleware import Middleware
+from fastmcp.tools.function_tool import FunctionTool
+from mcp.types import ToolAnnotations
 from pydantic import ValidationError as PydanticValidationError
 
-from .args import NO_DEFAULT, normalize_args, prepare_args
+from .args import NO_DEFAULT, normalize_args, prepare_args, published_parameters
 from .audit import AuditSink, audit_claims
 from .catalogue import Catalogue
 from .costing import META_TOOL_NAMES
@@ -199,12 +201,25 @@ def register_pinned(
         return await backend.executor.run(desc.verb, prepare_args(desc, kwargs))
 
     runner = runner or _direct
-    mcp.tool(
+    annotations = republished_annotations(d)
+    tool = FunctionTool.from_function(
+        _make_pinned_tool(d, backend, runner),
         name=d.name,
         description=d.summary,
-        annotations=republished_annotations(d),
+        annotations=ToolAnnotations(**annotations) if annotations else None,
         output_schema=wrapped_output_schema(d),
-    )(_make_pinned_tool(d, backend, runner))
+    )
+    # Republish the backend's own inputSchema (argument renames aside) instead
+    # of the schema FastMCP regenerated from the synthesized signature — a
+    # signature carries only an annotation and a default, so unions, enums,
+    # item schemas, constraints and descriptions were lost (handoff
+    # 2026-12-20). The signature stays: FastMCP binds and validates calls
+    # against it, and prepare_args maps the names back to the wire names.
+    # Manifest-dialect descriptors get None and keep the synthesized schema.
+    published = published_parameters(d.schema)
+    if published is not None:
+        tool = tool.model_copy(update={"parameters": published})
+    mcp.add_tool(tool)
 
 
 class _GateListing(Middleware):
