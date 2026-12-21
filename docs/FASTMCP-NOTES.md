@@ -49,6 +49,15 @@ than the original — each tool now publishes a proper typed schema:
 which matters because agents discover these tools through `search_tools` with no
 other documentation.
 
+**Update (2026-12-21):** the signature is still synthesized — FastMCP binds and
+validates every call against it — but the *published* `inputSchema` no longer
+comes from it. A signature carries only an annotation and a default, so the
+regenerated schema lost unions, enums, item schemas, constraints and
+descriptions. `register_pinned` now overrides the tool's `parameters` with the
+backend's own `inputSchema` (argument renames aside; manifest-dialect
+descriptors keep the synthesized schema). Call validation is unaffected: it runs
+against the signature's pydantic adapter, not the published schema.
+
 ### 2. `mount()` signature changed
 
 2.x was `mount(prefix, server)`; 3.x is

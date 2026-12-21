@@ -8,6 +8,26 @@ released is the body of its GitHub Release (`release.yml` extracts it, and the
 auto-generated contributor appendix is appended below it). Releases before
 0.2.0 were not tagged; their history is the git log.
 
+## [Unreleased]
+
+### Fixed
+
+- Pinned tools now republish the backend's own `inputSchema` (argument renames
+  aside) instead of the schema FastMCP regenerated from the synthesized
+  signature. A signature carries only a Python annotation and a default, so the
+  regeneration dropped `anyOf`/`oneOf` unions and type lists, `enum`, nested
+  `items` schemas, `$defs`/`$ref`, constraints and every argument
+  `description` — an LLM shown no type for a `dict` argument serialized it into
+  a JSON string and the backend rejected the calls (infra handoff 2026-12-20).
+  The signature is unchanged: FastMCP still binds and validates calls against
+  it, and `prepare_args` maps parameter names back to wire names. beheaxi
+  manifest descriptors keep the synthesized schema (no JSON Schema to pass
+  through). ⚠️ `tokens_pinned` rises on surfaces whose backends document their
+  arguments well — descriptions and enums come back; that is the honest cost of
+  what the model needs. The published-listing goldens
+  (`tests/fixtures/pinned_schemas.golden.json`, `full_listing_golden.json`)
+  changed on purpose.
+
 ## [0.2.9] - 2026-12-17
 
 ### Fixed
