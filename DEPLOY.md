@@ -65,11 +65,15 @@ Two things to know about this cluster:
 - **The client address is always the node's pod gateway** (`10.42.N.1`), never
   the real client. No registry rule, allow-list or identity check may depend on
   the client IP.
-- **A stdio surface needs a values change first.** The chart sets
-  `allowPrivilegeEscalation: false`, and on these nodes that blocks every signal
-  inside a multi-process container, so a gateway with stdio children hangs with
-  empty logs. Before mounting one, add `appArmorProfile: {type: Unconfined}` to
-  `securityContext` in `deploy/values.yaml` (tenant manual § 6).
+- **A stdio surface needs `allowPrivilegeEscalation` unset.** With the chart's
+  `false`, these nodes block every signal inside a multi-process container, so a
+  gateway with stdio children hangs with empty logs. `deploy/values.yaml` sets
+  it to `null`, which removes it. Do not use `appArmorProfile: {type:
+  Unconfined}` instead: the cluster's admission policy refuses the pod, and the
+  sync then waits on the `registry-lint` hook Job (2026-12-21).
+- **Check pods, not only the Deployment.** Admission runs on pods, so a
+  server-side dry run of the Deployment passes a pod template the cluster will
+  refuse. Dry-run a bare Pod made from the template.
 
 #### First install (done once, 2026-12-14)
 

@@ -49,10 +49,7 @@ extraInitContainers:
     env:
       - name: HOME
         value: /tmp
-    securityContext:
-      allowPrivilegeEscalation: false
-      appArmorProfile:
-        type: Unconfined
+    securityContext:   # allowPrivilegeEscalation left out on purpose, see below
       capabilities:
         drop: ["ALL"]
       readOnlyRootFilesystem: true
@@ -72,12 +69,13 @@ extraVolumeMounts:
     mountPath: /opt/layers
     readOnly: true
 
-# A gateway with stdio children is a multi-process container: with privilege
-# escalation off, this cluster's AppArmor stacking blocks every signal inside it
-# and it hangs with empty logs (DEPLOY.md). Unconfined is the documented remedy.
+# A gateway with stdio children is a multi-process container: with
+# allowPrivilegeEscalation false, this cluster's AppArmor stacking blocks every
+# signal inside it and it hangs with empty logs (DEPLOY.md). null removes the
+# chart's value; an Unconfined AppArmor profile is refused at admission. The
+# rest of the chart's posture stays: non-root, no capabilities, read-only root.
 securityContext:
-  appArmorProfile:
-    type: Unconfined
+  allowPrivilegeEscalation: null
 
 # The gateway plus behemath-mcp and its two symbolic workers.
 resources:
