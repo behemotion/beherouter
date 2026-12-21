@@ -13,7 +13,7 @@ helmCharts:
     # The chart's packaging version; its appVersion is the gateway release and
     # the default image tag. release.yml moves this pin after it publishes a
     # chart (scripts/bump-deploy-pin.sh), so a release deploys itself.
-    version: "0.1.11"
+    version: "0.1.12"
     releaseName: beherouter
     namespace: beherouter
     valuesFile: values.yaml
