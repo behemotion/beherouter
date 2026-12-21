@@ -9,10 +9,84 @@ existingSecret:
   name: beherouter-gateway
   gatewayTokenKey: BEHEROUTER_GATEWAY_TOKEN
 
-# An empty registry is a parked gateway: /healthz answers, no surface is
-# mounted. Surfaces are added here, one commit each (DEPLOY.md, "Adding or
-# removing a surface").
-registry: ""
+# Surfaces are added here, one commit each (DEPLOY.md, "Adding or removing a
+# surface"). An empty registry is a parked gateway: /healthz still answers.
+#
+# behemath: a copy of contrib/beherouter/registry.toml in the behemath repo, the
+# authority for the pins. Only `cmd` differs: the venv built below.
+registry: |
+  [behemath]
+  plugin = "mcp-stdio"
+  pinned = [
+    "behemath_calculate",
+    "behemath_check",
+    "behemath_aggregate",
+    "behemath_convert",
+    "behemath_health",
+  ]
+  probe = "behemath_health"
+    [behemath.config]
+    cmd = "/opt/layers/behemath/bin/behemath-mcp"
+
+# Layers served over stdio live in venvs of their own, outside the published
+# image: behemath needs FastMCP 4, the gateway caps it below 4. Rebuilt at every
+# pod start, so a start needs GitHub and PyPI. The wheel is pinned by hash,
+# beheaxi by commit (v0.2.3), everything else by --exclude-newer.
+extraInitContainers:
+  - name: layer-behemath
+    image: ghcr.io/behemotion/beherouter:0.2.11
+    command: ["sh", "-c"]
+    args:
+      - |
+        set -eu
+        uv venv --no-config --python /usr/local/bin/python3.12 /opt/layers/behemath
+        uv pip install --no-config --no-cache --link-mode copy \
+          --python /opt/layers/behemath/bin/python \
+          --exclude-newer 2026-12-21T00:00:00Z \
+          "beheaxi @ git+https://github.com/behemotion/beheaxi@7393e70a610f596b46bffbb64d475faede66d731" \
+          "behemath[mcp] @ https://github.com/behemotion/behemath/releases/download/v0.2.0/behemath-0.2.0-py3-none-any.whl#sha256=95065d2be36dc5b991b9a92786111e79a736e67cb69bf96216946ba2ba015bfd"
+        /opt/layers/behemath/bin/behemath calculate --expression "6 * 7"
+    env:
+      - name: HOME
+        value: /tmp
+    securityContext:
+      allowPrivilegeEscalation: false
+      appArmorProfile:
+        type: Unconfined
+      capabilities:
+        drop: ["ALL"]
+      readOnlyRootFilesystem: true
+    resources:
+      requests: {cpu: 100m, memory: 128Mi}
+      limits: {cpu: "1", memory: 512Mi}
+    volumeMounts:
+      - name: tmp
+        mountPath: /tmp
+      - name: layers
+        mountPath: /opt/layers
+extraVolumes:
+  - name: layers
+    emptyDir: {}
+extraVolumeMounts:
+  - name: layers
+    mountPath: /opt/layers
+    readOnly: true
+
+# A gateway with stdio children is a multi-process container: with privilege
+# escalation off, this cluster's AppArmor stacking blocks every signal inside it
+# and it hangs with empty logs (DEPLOY.md). Unconfined is the documented remedy.
+securityContext:
+  appArmorProfile:
+    type: Unconfined
+
+# The gateway plus behemath-mcp and its two symbolic workers.
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
 
 # Set explicitly: with no `tls:` block the chart would derive an http:// origin,
 # and TLS is terminated by Traefik in front of this Ingress.
