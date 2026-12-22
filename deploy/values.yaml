@@ -13,7 +13,9 @@ existingSecret:
 # surface"). An empty registry is a parked gateway: /healthz still answers.
 #
 # behemath: a copy of contrib/beherouter/registry.toml in the behemath repo, the
-# authority for the pins. Only `cmd` differs: the venv built below.
+# authority for the pins. Only `cmd` differs: the venv built below, and a result
+# limit that protects an agent's context (a stdio child does not inherit the
+# gateway's environment, so it is set in the command).
 registry: |
   [behemath]
   plugin = "mcp-stdio"
@@ -26,7 +28,7 @@ registry: |
   ]
   probe = "behemath_health"
     [behemath.config]
-    cmd = "/opt/layers/behemath/bin/behemath-mcp"
+    cmd = "/usr/bin/env BEHEMATH_MAX_OUTPUT_CHARS=65536 /opt/layers/behemath/bin/behemath-mcp"
 
 # Layers served over stdio live in venvs of their own, outside the published
 # image: behemath needs FastMCP 4, the gateway caps it below 4. Rebuilt at every
@@ -44,7 +46,7 @@ extraInitContainers:
           --python /opt/layers/behemath/bin/python \
           --exclude-newer 2026-12-21T00:00:00Z \
           "beheaxi @ git+https://github.com/behemotion/beheaxi@7393e70a610f596b46bffbb64d475faede66d731" \
-          "behemath[mcp] @ https://github.com/behemotion/behemath/releases/download/v0.2.1/behemath-0.2.1-py3-none-any.whl#sha256=aa6dfb20ca0d9c460a5543c15e5440e31e46160a77a78befc28ac9050ec62a08"
+          "behemath[mcp] @ https://github.com/behemotion/behemath/releases/download/v0.2.2/behemath-0.2.2-py3-none-any.whl#sha256=445412714de895f43f05b21918fac2281a0b7b6c7dc1b47bf034129106124543"
         /opt/layers/behemath/bin/behemath calculate --expression "6 * 7"
     env:
       - name: HOME
