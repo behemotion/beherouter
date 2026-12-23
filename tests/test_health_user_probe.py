@@ -105,6 +105,27 @@ async def test_a_backend_answering_as_someone_else_is_a_failure(idp):
     assert failed([rec]) == ["plane"]
 
 
+async def test_an_unhealthy_answer_to_the_user_is_a_failure(idp):
+    """The deployment's probe is fine; only the user's own answer is unhealthy."""
+    mint, verifier = idp
+    token = mint(additional_claims={"email": "alice@bank.invalid"})
+    ex = _Executor(answer={"email": "alice@bank.invalid", "healthy": False})
+    rec = await check_entry(_entry(), load=_loader(ex), user_token=token, verifier=verifier)
+    assert rec["probe"] == "ok"
+    assert rec["user_probe"]["state"] == "failed"
+    assert "healthy: false" in rec["user_probe"]["error"]
+    assert failed([rec]) == ["plane"]
+
+
+async def test_a_mismatch_outranks_an_unhealthy_answer(idp):
+    """Acting as someone else is the worse finding and must not be masked."""
+    mint, verifier = idp
+    token = mint(additional_claims={"email": "alice@bank.invalid"})
+    ex = _Executor(answer={"email": "svc@service.invalid", "healthy": False})
+    rec = await check_entry(_entry(), load=_loader(ex), user_token=token, verifier=verifier)
+    assert rec["user_probe"]["state"] == "mismatch"
+
+
 async def test_an_expired_token_is_rejected_saying_expired(idp):
     mint, verifier = idp
     token = mint(expires_in_seconds=-60)

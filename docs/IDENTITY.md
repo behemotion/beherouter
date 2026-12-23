@@ -609,7 +609,8 @@ beherouter health --deep --surface plane --bearer-file - --json < token.txt
 The token is read from a file or stdin, never from argv. It goes through the
 gateway's **own** path: the same verifier (`rejected` with the reason, e.g.
 `expired`), the surface's gate and materialisation (`refused`), then the probe
-with the caller's identity (`failed`). `matches_caller` compares the identity
+with the caller's identity (`failed`, also when the answer says `healthy: false`
+or `ok: false`). `matches_caller` compares the identity
 the backend returned with the token's `email` / `preferred_username` / `sub`.
 `mismatch` is exactly the incident this exists to catch: every user's call
 quietly acting as the deployment identity. `rejected`, `refused`, `failed` and

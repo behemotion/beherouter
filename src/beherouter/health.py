@@ -69,8 +69,13 @@ _BACKEND_IDENTITY_KEYS = (
 _CALLER_CLAIMS = ("email", "preferred_username", "sub", "upn")
 
 
-def _backend_identity(result) -> dict:
-    """The identity fields of a probe's answer, or {} when there are none."""
+# Fields whose literal `false` is a backend saying, without raising, that it is
+# not well (`behemath_health` answers `ok: true, healthy: false`).
+_VERDICT_KEYS = ("healthy", "ok")
+
+
+def _probe_payload(result) -> dict:
+    """The object inside an executor's `{"result": ...}`, or {} when there is none."""
     payload = result.get("result") if isinstance(result, dict) else result
     if isinstance(payload, str):
         try:
@@ -80,8 +85,37 @@ def _backend_identity(result) -> dict:
     # FastMCP wraps a non-object return as {"result": ...}; one level only.
     if isinstance(payload, dict) and set(payload) == {"result"}:
         payload = payload["result"]
-    if not isinstance(payload, dict):
-        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _reported_failure(result) -> str | None:
+    """Why a probe that RETURNED still failed, or None when it did not.
+
+    Only a literal top-level `false` counts: a missing or null field is absence
+    of evidence, and a nested `ok` is about an item, not the backend. The result
+    itself is read as well as its payload, because a cli backend returns the
+    verb's JSON bare. Of the answer, only the failed self-test cases are quoted.
+    """
+    for payload in (result, _probe_payload(result)):
+        if not isinstance(payload, dict):
+            continue
+        verdicts = [f"{k}: false" for k in _VERDICT_KEYS if payload.get(k) is False]
+        if not verdicts:
+            continue
+        message = f"the probe answered {', '.join(verdicts)}"
+        selftest = payload.get("selftest")
+        cases = [
+            " ".join(str(c[k]) for k in ("area", "case") if c.get(k))
+            for c in (selftest if isinstance(selftest, list) else [])
+            if isinstance(c, dict) and c.get("ok") is False
+        ]
+        return f"{message}; failed self-tests: {'; '.join(cases)}" if cases else message
+    return None
+
+
+def _backend_identity(result) -> dict:
+    """The identity fields of a probe's answer, or {} when there are none."""
+    payload = _probe_payload(result)
     return {
         k: payload[k]
         for k in _BACKEND_IDENTITY_KEYS
@@ -139,9 +173,13 @@ async def probe_as_user(entry, backend, probe, probe_args, token: str, verifier)
     matches = (
         bool(caller & {str(v).lower() for v in seen.values()}) if seen else None
     )
+    # A mismatch outranks an unhealthy answer: acting as someone else is worse.
+    failure = _reported_failure(result)
+    state = USER_OK if failure is None else USER_FAILED
     return {
-        "state": USER_MISMATCH if matches is False else USER_OK,
+        "state": USER_MISMATCH if matches is False else state,
         "subject": req.subject,
+        **({"error": failure} if failure else {}),
         "backend_identity": seen,
         # None when the probe's answer carries no recognisable identity field:
         # absence of evidence, never a failure.
@@ -262,11 +300,15 @@ async def _check_attached(entry, backend, user_token, verifier) -> dict:
         record["probe"] = PROBE_NONE
     else:
         try:
-            await backend.executor.run(probe, probe_args or {})
+            result = await backend.executor.run(probe, probe_args or {})
         except AxiError as e:
             record.update(probe=PROBE_FAILED, error=str(e))
         else:
-            record["probe"] = PROBE_OK
+            failure = _reported_failure(result)
+            if failure:
+                record.update(probe=PROBE_FAILED, error=failure)
+            else:
+                record["probe"] = PROBE_OK
     if user_token is not None:
         record["user_probe"] = await probe_as_user(
             entry, backend, probe, probe_args, user_token, verifier

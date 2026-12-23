@@ -8,6 +8,21 @@ released is the body of its GitHub Release (`release.yml` extracts it, and the
 auto-generated contributor appendix is appended below it). Releases before
 0.2.0 were not tagged; their history is the git log.
 
+## [Unreleased]
+
+### Fixed
+
+- `health --deep` now reads the probe's answer. A top-level `healthy: false` or
+  `ok: false` is `probe: "failed"`, with the failed `selftest` cases in
+  `error`; it used to be `ok` whenever the call did not raise, so a backend
+  reporting its own failed self-test (`behemath_health`) looked green.
+  `--bearer-file` applies the same rule (`user_probe.state: "failed"`).
+
+### Documentation
+
+- `docs/DEPLOYMENT.md`: on a stdio surface `health --deep` starts its own child,
+  so it does not test the one serving users.
+
 ## [0.2.11] - 2026-12-21
 
 ### Changed

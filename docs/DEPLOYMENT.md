@@ -197,6 +197,14 @@ token lists and searches its catalogue perfectly and fails only on a real call. 
 precisely why `health --deep` exists separately: it makes a **credentialed `tools/call`**
 per surface.
 
+The probe's answer counts too: a top-level `healthy: false` or `ok: false` is `probe:
+"failed"` even though the call succeeded, and `error` names the failed `selftest` cases when
+the backend lists them. An answer without those fields is `ok`.
+
+⚠️ **On a stdio surface, `health --deep` starts its own child process.** It proves the command,
+the environment and the credential, not the child that is serving users: that one can be
+hung or broken while the sweep is green.
+
 `health --deep` also fails a surface whose pin list names a tool the backend no longer
 serves (`catalogue: "pinned_missing"`). `/healthz` reports the same names under
 `pinned_missing` from attach time, but leaves the status alone; without one of the two, a

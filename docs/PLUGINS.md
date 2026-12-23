@@ -410,7 +410,7 @@ class PluginSpec:
 | `summary` | One line, shown by `beherouter plugins` |
 | `backing` | `"http"`, `"stdio"`, `"cli"`, `"native"` or `"inproc"` |
 | `pinned` | The tools published in the surface's `tools` array |
-| `probe` / `probe_args` | The tool `health --deep` calls to prove the backend really works |
+| `probe` / `probe_args` | The tool `health --deep` calls to prove the backend really works. It fails when the call raises or when the answer has a top-level `healthy: false` or `ok: false` |
 | `config` | The keys allowed in `[surface.config]` |
 | `env` | Credentials, by **logical** name |
 | `catalogue_ttl_ms` | How long the searchable catalogue stays fresh |

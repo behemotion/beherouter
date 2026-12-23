@@ -13,11 +13,15 @@ is backend-specific. Hence `probe` on the plugin (overridable per entry), and
 these tests.
 """
 
+import json
+from contextlib import asynccontextmanager
+
 import pytest
 from fastmcp import Client, FastMCP
 
 from beherouter.backends.mcp import backend_from_client
 from beherouter.health import check_entry, deep_health, failed
+from beherouter.models import Backend
 from beherouter.registry import RegistryEntry
 
 
@@ -77,6 +81,88 @@ async def test_probe_failed_carries_the_backend_error(mcp_loader):
     assert record["attach"] == "ok"
     assert record["probe"] == "failed"
     assert "invalid username, password or token" in record["error"]
+
+
+@asynccontextmanager
+async def _answering(answer):
+    """A loader over a REAL in-memory MCP backend whose health tool returns `answer`."""
+    server = FastMCP("fakemath")
+
+    @server.tool
+    def health():
+        return answer
+
+    async with Client(server) as client:
+
+        async def load(entry):
+            return await backend_from_client(entry.name, client)
+
+        yield load
+
+
+_SELFTEST = [
+    {"area": "A", "case": "620 x 24 x 30", "ok": True},
+    {"area": "D1", "case": "x^2 - 5x + 6 = 0", "ok": False},
+]
+
+
+@pytest.mark.parametrize("as_text", [False, True])
+async def test_a_probe_answering_healthy_false_is_a_failure(as_text):
+    """behemath_health reports a failed self-test in its payload and never
+    raises: the surface looked green while its solver failed for every user."""
+    answer = {"ok": True, "healthy": False, "selftest": _SELFTEST}
+    async with _answering(json.dumps(answer) if as_text else answer) as load:
+        record = await check_entry(_mcp(name="behemath", probe="health"), load=load)
+    assert record["probe"] == "failed"
+    assert "healthy: false" in record["error"]
+    assert "x^2 - 5x + 6 = 0" in record["error"]
+    assert "620 x 24 x 30" not in record["error"]  # a passing case is not named
+    assert failed([record]) == ["behemath"]
+
+
+async def test_a_probe_answering_ok_false_is_a_failure():
+    async with _answering({"ok": False}) as load:
+        record = await check_entry(_mcp(probe="health"), load=load)
+    assert record["probe"] == "failed"
+    assert "ok: false" in record["error"]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"ok": True, "healthy": True, "selftest": _SELFTEST[:1]},
+        {"healthy": None, "status": "up"},
+        {"items": [{"ok": False}]},  # nested: about an item, not the backend
+        [{"ok": False}],
+        "not json",
+    ],
+)
+async def test_a_probe_answer_without_a_negative_verdict_stays_ok(answer):
+    async with _answering(answer) as load:
+        record = await check_entry(_mcp(probe="health"), load=load)
+    assert record["probe"] == "ok"
+    assert "error" not in record
+
+
+@pytest.mark.parametrize(
+    ("answer", "verdict"),
+    [
+        ({"healthy": False, "result": "3 of 4 checks passed"}, "failed"),
+        ([{"ok": False}], "ok"),  # a JSON list carries no verdict of its own
+    ],
+)
+async def test_a_bare_cli_answer_is_read_too(answer, verdict):
+    """The cli backing returns the verb's JSON as is, with no `result` envelope."""
+
+    class _Bare:
+        async def run(self, verb, args, *, identity=None):
+            return answer
+
+    async def load(entry):
+        return Backend(name=entry.name, kind="cli", descriptors=[], executor=_Bare())
+
+    record = await check_entry(_mcp(probe="health"), load=load)
+    assert record["probe"] == verdict
 
 
 async def test_unconfigured_probe_reports_none_not_ok(mcp_loader):
