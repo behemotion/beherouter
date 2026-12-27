@@ -224,6 +224,21 @@ def test_build_argv_false_boolean_is_omitted():
     assert argv == ["mytool", "shelf-create", "b"]
 
 
+def test_build_argv_array_repeats_the_flag():
+    """beheaxi 0.3.1: a list field is a repeatable option, `--tag a --tag b`."""
+    schema = {"--tag": {"name": "--tag", "type": "array", "required": False}}
+    argv = build_argv("t", "v", schema, {"--tag": ["a", 2]})
+    assert argv == ["t", "v", "--tag", "a", "--tag", "2"]
+
+
+def test_build_argv_object_repeats_the_flag_as_key_value():
+    """beheaxi 0.3.1: a map field is a repeatable `--param KEY=VALUE`. Never the
+    Python repr of the dict."""
+    schema = {"--param": {"name": "--param", "type": "object", "required": False}}
+    argv = build_argv("t", "v", schema, {"param": {"rate": 1.5, "mode": "x"}})
+    assert argv == ["t", "v", "--param", "rate=1.5", "--param", "mode=x"]
+
+
 def test_build_argv_splits_multiword_cmd():
     argv = build_argv(
         "python /x/t.py", "search", {"q": {"name": "q", "required": True}}, {"q": "hi"}
@@ -360,3 +375,46 @@ async def test_a_reserved_exit_without_an_envelope_keeps_the_stderr_text(tmp_pat
     ex = CLIExecutor("sid", f"{sys.executable} {script}", {"run": {}})
     with pytest.raises(Unavailable, match="exited 6: db down"):
         await ex.run("run", {})
+
+
+MODEL_TOOL = __import__("pathlib").Path(__file__).parent / "fixtures" / "model_tool.py"
+
+
+def test_a_model_verb_publishes_its_input_schema():
+    """`input_json` + `input_schema` (beheaxi 0.3.1): the descriptor carries the
+    verb's JSON Schema, which also describes the fields that have no flag."""
+    import sys
+
+    from beherouter.schema import is_json_schema
+
+    b = load_cli_backend(CliBacking(name="modeltool", cmd=f"{sys.executable} {MODEL_TOOL}"))
+    (run,) = b.descriptors
+    assert is_json_schema(run.schema)
+    assert set(run.schema["properties"]) == {
+        "target", "steps", "dry_run", "tags", "param", "inner",
+    }
+    assert run.schema["required"] == ["target"]
+
+
+async def test_a_model_verb_receives_its_input_as_one_json_object():
+    """On stdin (`--input-json -`), not argv: no length limit, nothing in the
+    process list. `dry_run: false` and the nested `inner` have no faithful flag
+    rendering, and both arrive."""
+    import sys
+
+    b = load_cli_backend(CliBacking(name="modeltool", cmd=f"{sys.executable} {MODEL_TOOL}"))
+    out = await b.executor.run(
+        "run", {"target": "m1", "dry_run": False, "inner": {"depth": 3}}
+    )
+    assert out == {
+        "target": "m1", "steps": 10, "dry_run": False, "tags": [], "param": {},
+        "inner": {"depth": 3},
+    }
+
+
+async def test_a_model_verb_refuses_bad_input_as_usage():
+    import sys
+
+    b = load_cli_backend(CliBacking(name="modeltool", cmd=f"{sys.executable} {MODEL_TOOL}"))
+    with pytest.raises(UsageError):
+        await b.executor.run("run", {"steps": 3})

@@ -65,14 +65,44 @@ async def test_real_beheaxi_missing_required_arg_is_usage():
         await b.executor.run("conformance", {})
 
 
-async def test_real_beheaxi_nonzero_exit_maps_to_an_error(fake_cli_cmd):
-    """A real beheaxi CLI exiting 1 (INTERNAL) must raise, not return junk."""
-    from beherouter.errors import AxiError
+async def test_real_beheaxi_failed_conformance_is_a_domain_code_returned_as_data(fake_cli_cmd):
+    """beheaxi 0.3 declares exit 10 for "the target failed one or more checks"
+    (it exited 1 until 0.2). A domain code is a result the agent reads, not a
+    transport fault; reserved codes are covered in test_cli_backend.py."""
+    import json
 
     b = load_cli_backend(CliBacking(name="beheaxi", cmd="beheaxi"))
-    with pytest.raises(AxiError):
-        # fake_tool is deliberately non-conformant, so conformance exits 1.
-        await b.executor.run("conformance", {"target": fake_cli_cmd})
+    # fake_tool is deliberately non-conformant.
+    out = await b.executor.run("conformance", {"target": fake_cli_cmd})
+    assert out["exit_code"] == 10
+    assert json.loads(out["stdout"])["ok"] is False
+
+
+async def test_real_beheaxi_model_verb_is_called_with_its_whole_input():
+    """A 0.3.1 model verb through the surface: the published schema is the
+    verb's own `input_schema` (nested model included), and the call reaches the
+    CLI as one JSON object, so a field with no flag form still arrives."""
+    import sys
+    from pathlib import Path
+
+    tool = Path(__file__).parent / "fixtures" / "model_tool.py"
+    b = load_cli_backend(CliBacking(name="modeltool", cmd=f"{sys.executable} {tool}"))
+    surface = build_surface(b)
+    async with Client(surface) as c:
+        (run,) = [t for t in await c.list_tools() if t.name == "modeltool_run"]
+        # FastMCP inlines the `$ref` to the nested model.
+        inner = run.inputSchema["properties"]["inner"]
+        assert inner["properties"]["depth"]["type"] == "integer"
+        assert run.inputSchema["properties"]["target"]["description"] == "Model to run."
+        res = await c.call_tool(
+            "modeltool_run",
+            {"target": "m1", "dry_run": False, "param": {"rate": 1.5},
+             "tags": ["a", "b"], "inner": {"depth": 3}},
+        )
+    assert res.data == {
+        "target": "m1", "steps": 10, "dry_run": False, "tags": ["a", "b"],
+        "param": {"rate": 1.5}, "inner": {"depth": 3},
+    }
 
 
 # --- mcp kind: the real gitea-mcp server ------------------------------------

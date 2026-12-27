@@ -56,6 +56,11 @@ def build_argv(cmd: str, verb: str, schema: dict, args: dict) -> list[str]:
 
     Positional order follows the manifest, which `load_cli_backend` preserves
     by building `schema` from `v["args"]` in order.
+
+    A list repeats its flag (`--tag a --tag b`) and a map repeats it as
+    `KEY=VALUE` (`--param rate=1.5`): the forms beheaxi 0.3.1 gives the `array`
+    and `object` arg types. A verb that takes `--input-json` never gets here
+    (`CLIExecutor.run`).
     """
     known = {}
     for wire, spec in schema.items():
@@ -80,15 +85,27 @@ def build_argv(cmd: str, verb: str, schema: dict, args: dict) -> list[str]:
             if spec.get("required"):
                 raise UsageError(f"'{verb}': missing required argument '{bare}'")
             continue
+        flag = wire if wire.startswith("-") else f"--{bare}"
         if spec.get("required"):
-            positionals.append(str(value))
+            positionals.extend(_values(value))
         elif isinstance(value, bool):
             # A boolean flag is presence/absence, never `--flag False`.
             if value:
-                flags.append(wire if wire.startswith("-") else f"--{bare}")
+                flags.append(flag)
         else:
-            flags.extend([wire if wire.startswith("-") else f"--{bare}", str(value)])
+            for item in _values(value):
+                flags.extend([flag, item])
     return [*shlex.split(cmd), verb, *positionals, *flags]
+
+
+def _values(value) -> list[str]:
+    """One argv word per item: a scalar is one, a list one per element, a map
+    one `KEY=VALUE` per entry."""
+    if isinstance(value, dict):
+        return [f"{k}={v}" for k, v in value.items()]
+    if isinstance(value, (list, tuple)):
+        return [str(v) for v in value]
+    return [str(value)]
 
 
 # beheaxi reserves exit codes 0-9 (CONVENTIONS.md); >=10 is the tool's own.
@@ -147,15 +164,32 @@ class CLIExecutor:
     """
 
     def __init__(
-        self, tool: str, cmd: str, schemas: dict[str, dict], timeout: float = 60.0
+        self,
+        tool: str,
+        cmd: str,
+        schemas: dict[str, dict],
+        timeout: float = 60.0,
+        json_input: frozenset[str] = frozenset(),
     ) -> None:
         self.tool, self.cmd, self.schemas, self.timeout = tool, cmd, schemas, timeout
+        # Verbs that take their whole input as one JSON object (`input_json`).
+        self.json_input = json_input
 
     async def run(self, verb: str, args: dict, *, identity=None) -> dict:
         schema = self.schemas.get(verb)
         if schema is None:
             raise UsageError(f"'{self.tool}': unknown verb '{verb}'")
-        argv = build_argv(self.cmd, verb, schema, args or {})
+        stdin: bytes | None = None
+        if verb in self.json_input:
+            # The whole input as one JSON object, which the CLI validates
+            # against the schema it published. On stdin, not argv: no length
+            # limit, and nothing of the call in the process list. Flags could
+            # not carry all of it anyway: a nested model has none, and neither
+            # does `false` for a boolean whose default is true.
+            argv = [*shlex.split(self.cmd), verb, "--input-json", "-"]
+            stdin = json.dumps(args or {}).encode()
+        else:
+            argv = build_argv(self.cmd, verb, schema, args or {})
         # Ask for machine output. A beheaxi CLI prints a HUMAN dashboard by
         # default and JSON only under `--json` (CONVENTIONS.md, beheaxi CLI
         # profile), so without this every real cli call parses a Python-repr
@@ -177,6 +211,7 @@ class CLIExecutor:
         try:
             proc = await asyncio.create_subprocess_exec(
                 *argv,
+                stdin=asyncio.subprocess.PIPE if stdin is not None else None,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 env=env,
@@ -184,7 +219,7 @@ class CLIExecutor:
         except (FileNotFoundError, OSError) as e:
             raise Unavailable(f"'{self.tool}': could not run {argv[0]!r}: {e}") from e
         try:
-            out, err = await asyncio.wait_for(proc.communicate(), timeout=self.timeout)
+            out, err = await asyncio.wait_for(proc.communicate(stdin), timeout=self.timeout)
         except TimeoutError as e:
             raise Unavailable(
                 f"'{self.tool}': verb '{verb}' exceeded {self.timeout}s"
@@ -223,21 +258,31 @@ def load_cli_backend(backing: CliBacking) -> Backend:
     verbs = [v["name"] for v in manifest["verbs"]]
     detect_collisions(backing.name, verbs)
     override = set(backing.pinned) if backing.pinned else None
+    schemas = {v["name"]: {a["name"]: a for a in v["args"]} for v in manifest["verbs"]}
+    # beheaxi 0.3.1 model verbs: `input_schema` is the JSON Schema of the whole
+    # input, fields without a flag form included, so it is what the agent is
+    # shown and what the call carries (`--input-json`).
+    json_schemas = {
+        v["name"]: v["input_schema"]
+        for v in manifest["verbs"]
+        if v.get("input_json") and v.get("input_schema")
+    }
     descriptors = [
         ToolDescriptor(
             name=flatten(backing.name, v["name"]),
             verb=v["name"],
             summary=v["summary"],
-            schema={a["name"]: a for a in v["args"]},
+            schema=json_schemas.get(v["name"], schemas[v["name"]]),
             pinned=(v["name"] in override) if override is not None else v["pinned"],
             mutating=v["mutating"],
         )
         for v in manifest["verbs"]
     ]
-    schemas = {v["name"]: {a["name"]: a for a in v["args"]} for v in manifest["verbs"]}
     return Backend(
         name=backing.name,
         kind="cli",
         descriptors=descriptors,
-        executor=CLIExecutor(backing.name, backing.cmd, schemas),
+        executor=CLIExecutor(
+            backing.name, backing.cmd, schemas, json_input=frozenset(json_schemas)
+        ),
     )

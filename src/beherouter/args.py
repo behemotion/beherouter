@@ -80,7 +80,9 @@ def normalize_args(schema: dict) -> list[tuple[str, str, Any, bool, Any]]:
             if isinstance(prop, dict)
         ]
     else:
-        # beheaxi manifests have no `default` field (the schema is closed).
+        # A manifest arg's `default` (beheaxi 0.3) is not read here: the CLI
+        # applies it for an absent flag, and a `false` given against a `true`
+        # default must not look like "equal to the default" and be dropped.
         raw = [
             (name, _py_type(arg.get("type")), bool(arg.get("required")), NO_DEFAULT)
             for name, arg in schema.items()

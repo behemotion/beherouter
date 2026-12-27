@@ -39,6 +39,34 @@ def test_extra_key_is_rejected():
         validate_manifest(extra)
 
 
+def test_a_beheaxi_0_3_manifest_passes():
+    """Every field 0.3.x added. A tool gains `description` and `default` just by
+    upgrading, so a gateway that refused them would refuse the whole suite."""
+    manifest = {
+        **VALID,
+        "health": "doctor",
+        "verbs": [
+            {
+                "name": "doctor",
+                "summary": "s",
+                "args": [
+                    {"name": "--deep", "type": "boolean", "required": False,
+                     "description": "Check the store too.", "default": False},
+                    {"name": "--param", "type": "object", "required": False},
+                ],
+                "pinned": True,
+                "mutating": False,
+                "long": True,
+                "exit_codes": [{"code": 10, "meaning": "unhealthy"}],
+                "input_json": True,
+                "input_schema": {"type": "object"},
+                "output_schema": {"type": "object"},
+            }
+        ],
+    }
+    validate_manifest(manifest)  # no raise
+
+
 def test_bad_arg_type_is_rejected():
     bad = {
         **VALID,
@@ -46,7 +74,7 @@ def test_bad_arg_type_is_rejected():
             {
                 "name": "search",
                 "summary": "s",
-                "args": [{"name": "q", "type": "object", "required": True}],
+                "args": [{"name": "q", "type": "datetime", "required": True}],
                 "pinned": True,
                 "mutating": False,
             }

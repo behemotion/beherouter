@@ -6,11 +6,15 @@ from `<cmd> describe --json`; each verb runs as `<cmd> <verb> … --json`, with
 beheaxi's reserved exit codes mapped to gateway errors and domain codes (≥ 10)
 returned as data (`backends/cli.py`, reused unchanged).
 
-- `probe` is REQUIRED (`requires_entry`). A beheaxi manifest cannot declare a
-  health verb, so there is no default to fall back to. Pick a read-only verb
-  that touches whatever the CLI depends on. `pinned` is NOT required: the
-  manifest's own per-verb `pinned` flag is the default, and an entry may
-  override it by bare verb name.
+- `probe` is REQUIRED (`requires_entry`). A manifest's own `health` field
+  (beheaxi 0.3) is accepted but not read yet, so there is no default to fall
+  back to. Pick a read-only verb that touches whatever the CLI depends on.
+  `pinned` is NOT required: the manifest's own per-verb `pinned` flag is the
+  default, and an entry may override it by bare verb name.
+- A verb that declares `input_json` with an `input_schema` (a beheaxi 0.3.1
+  model verb) publishes that schema and is called with `--input-json -`, the
+  arguments as one JSON object on stdin. Every other verb is called with
+  flags; a list repeats its flag and a map repeats it as `KEY=VALUE`.
 - `cmd` must exist in the image; `registry-lint` warns when it is not on PATH.
 - Identity: mode `claims` only, landing as subprocess environment (`target =
   "env"`), which `CLIExecutor` merges per call. The CLI must read it.
