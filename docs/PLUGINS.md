@@ -170,9 +170,17 @@ pinned = ["validate", "inspect", "run", "series"]   # optional: bare verbs
   a missing stdio command by name; a missing CLI fails attach as `Unavailable`.
 - **A `beheaxi-cli` surface pins by bare verb**, and without `pinned` it uses
   the manifest's own per-verb `pinned` flags. Published names are
-  `<surface>_<verb>`. The probe is required because a beheaxi manifest cannot
-  declare a health verb; choose a read-only verb that touches what the CLI
-  depends on.
+  `<surface>_<verb>`. The probe is required: a manifest's own `health` field
+  (beheaxi 0.3) is accepted but not read yet. Choose a read-only verb that
+  touches what the CLI depends on.
+- **A `beheaxi-cli` surface validates against beheaxi 0.3.1's manifest schema**,
+  which also accepts every older manifest. A verb that declares `input_json`
+  with an `input_schema` (a model verb) publishes that schema, nested fields
+  included, and is called with `--input-json -`: the arguments as one JSON
+  object on stdin. Every other verb is called with flags; a list repeats its
+  flag and a map repeats it as `KEY=VALUE`. The other 0.3 fields (`description`,
+  `default`, `long`, `exit_codes`, `output_schema`, `health`) are accepted and
+  not used yet.
 - **Graduate to a curated plugin** once a backend's catalogue warrants versioned
   pins, search aliases and a probe that travels with the code. Generic is how a
   backend gets attached today; curated is how its knowledge stops living in one

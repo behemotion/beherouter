@@ -214,7 +214,7 @@ curl -fsS https://<your-gateway>/healthz       # {"status":"ok","surfaces":[...]
 beherouter health --deep --json                # a real credentialed call per surface; exit 6 = a bad credential
 beherouter health --deep --surface S --bearer-file - --json < token.txt   # the same, as a user
 helm test beherouter                           # Kubernetes: asserts "status":"ok"
-beheaxi conformance "beherouter"               # inside the image: 6/6
+beheaxi conformance "beherouter"               # inside the image: 7/7
 ```
 
 `/healthz` is HTTP 200 whenever the process is up; `"status": "degraded"` names

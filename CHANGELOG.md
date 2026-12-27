@@ -8,6 +8,29 @@ released is the body of its GitHub Release (`release.yml` extracts it, and the
 auto-generated contributor appendix is appended below it). Releases before
 0.2.0 were not tagged; their history is the git log.
 
+## [Unreleased]
+
+### Changed
+
+- beheaxi moves from 0.1.2 to 0.3.1. An attached CLI's `describe --json` is
+  validated against the manifest schema of the gateway's own beheaxi, and a
+  tool on beheaxi 0.3.x emits fields the old schema refused (`default` and
+  `description` on an argument, among others), so its attach failed. The 0.3.1
+  schema accepts older manifests too. Upgrade the gateway before any CLI it
+  mounts.
+- `beheaxi-cli`: a verb that declares `input_json` with an `input_schema` (a
+  beheaxi 0.3.1 model verb) publishes that schema, fields without a flag
+  included, and is called with `--input-json -`, the arguments as one JSON
+  object on stdin.
+- `beheaxi conformance "beherouter"` now runs 7 checks (0.3 adds
+  `json_error_envelope`); all pass.
+
+### Fixed
+
+- `beheaxi-cli`: a list argument repeats its flag (`--tag a --tag b`) and a map
+  argument repeats it as `KEY=VALUE`. Both used to reach the CLI as one Python
+  `repr` string.
+
 ## [0.2.12] - 2026-12-23
 
 ### Fixed

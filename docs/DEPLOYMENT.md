@@ -167,7 +167,7 @@ beherouter health --deep --surface plane --bearer-file - --json < token.txt
 curl -sS https://<your-gateway>/metrics
 
 # the CLI contract, inside the image (not a host venv)
-beheaxi conformance "beherouter"     # 6/6
+beheaxi conformance "beherouter"     # 7/7
 ```
 
 `/healthz` answers HTTP 200 whenever the process is up. Its body carries `status`
