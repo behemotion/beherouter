@@ -91,6 +91,32 @@ Then add `beherouter` to **both** namespace lists in the tenant's
 `Behemotion/platform` repo (`deploy/traefik-values.yaml`) and push it. Not
 before the namespace exists: the Traefik chart creates a Role there.
 
+#### Private layers: the deploy keys
+
+behesid and behecheck are private repositories. The init container
+`fetch-private-layers` clones each at a pinned commit with a read-only GitHub
+deploy key, from the Secret `beherouter-layer-deploy-keys` (one entry per repo,
+named after it). No other container mounts the keys. To rotate one, or add a
+layer (a new layer also needs a `fetch` and a `build` line in
+`deploy/values.yaml`):
+
+```bash
+umask 077; d=$(mktemp -d); ssh-keygen -q -t ed25519 -N '' -C beherouter-dev3-readonly -f "$d/key"
+gh api -X POST repos/behemotion/<repo>/keys -f title='beherouter on dev-3 (read-only)' \
+  -f key="$(cat "$d/key.pub")" -F read_only=true
+kubectl -n beherouter patch secret beherouter-layer-deploy-keys --type merge \
+  -p "{\"data\":{\"<repo>\":\"$(base64 < "$d/key" | tr -d '\n')\"}}"
+rm -r "$d"
+```
+
+Then delete the old key (`gh api repos/behemotion/<repo>/keys`). A key deleted
+too early stops the next pod start, not the running one. To upgrade a layer,
+change its commit id in `deploy/values.yaml`.
+
+behesid is mounted with no model (`/opt/layers/behesid-model` is empty), so its
+probe is `behesid_health`. When a model is served, change the probe to
+`behesid_inspect`, which also proves the model loads.
+
 ### Single podman host — `scripts/deploy.sh`
 
 ```bash

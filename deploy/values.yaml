@@ -30,6 +30,33 @@ registry: |
     [behemath.config]
     cmd = "/usr/bin/env BEHEMATH_MAX_OUTPUT_CHARS=65536 /opt/layers/behemath/bin/behemath-mcp"
 
+  # A bare mount: no model yet, so the model directory is empty and every verb
+  # that needs one answers "the model does not load". Hence the probe is
+  # `health`; go back to behesid's own choice, `inspect`, when a model lands.
+  # Read-only, because a model written here would vanish with the pod.
+  [behesid]
+  plugin = "mcp-stdio"
+  pinned = [
+    "behesid_skill",
+    "behesid_inspect",
+    "behesid_validate",
+    "behesid_run",
+    "behesid_series",
+  ]
+  probe = "behesid_health"
+    [behesid.config]
+    cmd = "/opt/layers/behesid/bin/behesid-mcp --read-only --model-dir /opt/layers/behesid-model --store-dir /tmp/behesid-store"
+
+  # Deterministic rules only: no model endpoint is configured, so the LLM stage
+  # is skipped. The gateway holds no checkout; clients send `raw` input.
+  [behecheck]
+  plugin = "mcp-stdio"
+  pinned = ["review", "explain", "rules", "health"]
+  probe = "health"
+  probe_args = {strict = true}
+    [behecheck.config]
+    cmd = "/usr/bin/env PATH=/opt/layers/behecheck/bin:/usr/local/bin:/usr/bin:/bin XDG_CACHE_HOME=/opt/layers/behecheck-cache FASTMCP_SHOW_SERVER_BANNER=false /opt/layers/behecheck/bin/behecheck-mcp"
+
 # Layers served over stdio live in venvs of their own, outside the published
 # image: behemath needs FastMCP 4, the gateway caps it below 4. Rebuilt at every
 # pod start, so a start needs GitHub and PyPI. The wheel is pinned by hash,
@@ -63,9 +90,111 @@ extraInitContainers:
         mountPath: /tmp
       - name: layers
         mountPath: /opt/layers
+
+  # behesid and behecheck are private repos, fetched with one read-only deploy
+  # key each (Secret beherouter-layer-deploy-keys, DEPLOY.md). Only this
+  # container mounts the keys. A full commit id pins the content.
+  - name: fetch-private-layers
+    image: docker.io/alpine/git:v2.49.1@sha256:c0280cf9572316299b08544065d3bf35db65043d5e3963982ec50647d2746e26
+    command: ["sh", "-c"]
+    args:
+      - |
+        set -eu
+        echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > /tmp/known_hosts
+        fetch() {
+          export GIT_SSH_COMMAND="ssh -i /keys/$1 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/tmp/known_hosts"
+          rm -rf "/src/$1"
+          git init -q "/src/$1"
+          git -C "/src/$1" fetch -q --depth 1 "git@github.com:behemotion/$1.git" "$2"
+          git -C "/src/$1" checkout -q --detach FETCH_HEAD
+        }
+        fetch behesid 2ddffa9101a20b400173981e0fe41315eeecfbde    # v0.2.6
+        fetch behecheck f2f90d1f52b1cfd4dbc157c9f420a7e452230a82  # 0.1.1, no tag
+    env:
+      - name: HOME
+        value: /tmp
+    securityContext:   # allowPrivilegeEscalation left out on purpose, see below
+      capabilities:
+        drop: ["ALL"]
+      readOnlyRootFilesystem: true
+    resources:
+      requests: {cpu: 50m, memory: 64Mi}
+      limits: {cpu: 500m, memory: 256Mi}
+    volumeMounts:
+      - name: tmp
+        mountPath: /tmp
+      - name: layer-src
+        mountPath: /src
+      - name: layer-keys
+        mountPath: /keys
+        readOnly: true
+
+  # Each layer is installed from its own uv.lock. Both need Python 3.13; the
+  # image has 3.12, so uv downloads one beside the venvs.
+  - name: layers-private
+    image: ghcr.io/behemotion/beherouter:0.2.12
+    command: ["sh", "-c"]
+    args:
+      - |
+        set -eu
+        build() {
+          name="$1"; shift
+          UV_PROJECT_ENVIRONMENT="/opt/layers/$name" uv sync --project "/src/$name" \
+            --frozen --no-dev --no-editable --python 3.13 "$@"
+        }
+        build behesid --extra mcp
+        build behecheck
+        uv pip install --no-config --python /opt/layers/behecheck/bin/python ast-grep-cli==0.51.4
+        mkdir -p /opt/layers/behesid-model
+        BEHESID_MODEL_DIR=/opt/layers/behesid-model BEHESID_STORE_DIR=/tmp/store \
+          /opt/layers/behesid/bin/behesid --json health
+        # The parser grammars download on first use, into a cache the gateway
+        # cannot write: fetch every one behecheck knows now.
+        export XDG_CACHE_HOME=/opt/layers/behecheck-cache
+        /opt/layers/behecheck/bin/python -c '
+        from behecheck.kernel.parse import LANG_BY_EXT
+        from tree_sitter_language_pack import get_language
+        for name in sorted(set(LANG_BY_EXT.values())):
+            get_language(name)
+        '
+        PATH="/opt/layers/behecheck/bin:$PATH" behecheck --json health --strict
+    env:
+      - name: HOME
+        value: /tmp
+      - name: UV_PYTHON_INSTALL_DIR
+        value: /opt/layers/python
+      - name: UV_PYTHON_PREFERENCE
+        value: only-managed
+      - name: UV_PYTHON_DOWNLOADS   # the image sets "never"
+        value: automatic
+      - name: UV_LINK_MODE
+        value: copy
+      - name: UV_NO_CACHE
+        value: "1"
+      - name: UV_COMPILE_BYTECODE   # the gateway mounts the venvs read-only
+        value: "1"
+    securityContext:   # allowPrivilegeEscalation left out on purpose, see below
+      capabilities:
+        drop: ["ALL"]
+      readOnlyRootFilesystem: true
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "2", memory: 1Gi}
+    volumeMounts:
+      - name: tmp
+        mountPath: /tmp
+      - name: layer-src
+        mountPath: /src
+      - name: layers
+        mountPath: /opt/layers
 extraVolumes:
   - name: layers
     emptyDir: {}
+  - name: layer-src
+    emptyDir: {}
+  - name: layer-keys
+    secret:
+      secretName: beherouter-layer-deploy-keys
 extraVolumeMounts:
   - name: layers
     mountPath: /opt/layers
@@ -79,14 +208,15 @@ extraVolumeMounts:
 securityContext:
   allowPrivilegeEscalation: null
 
-# The gateway plus behemath-mcp and its two symbolic workers.
+# The gateway, behemath-mcp with its two symbolic workers, behesid-mcp and
+# behecheck-mcp.
 resources:
   requests:
     cpu: 100m
-    memory: 384Mi
+    memory: 768Mi
   limits:
     cpu: "2"
-    memory: 2Gi
+    memory: 3Gi
 
 # Set explicitly: with no `tls:` block the chart would derive an http:// origin,
 # and TLS is terminated by Traefik in front of this Ingress.
