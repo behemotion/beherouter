@@ -114,6 +114,9 @@ extraInitContainers:
       - name: HOME
         value: /tmp
     securityContext:   # allowPrivilegeEscalation left out on purpose, see below
+      # ssh refuses a uid with no passwd entry, and this image has none for the
+      # pod's 1000: run as its unprivileged `guest`.
+      runAsUser: 405
       capabilities:
         drop: ["ALL"]
       readOnlyRootFilesystem: true
