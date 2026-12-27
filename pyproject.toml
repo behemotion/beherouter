@@ -27,7 +27,10 @@ dependencies = [
     # errors exit 1 instead of 2 and `beheaxi conformance "beherouter"` fails.
     # v0.1.2 is the first release that also carries LICENSE and NOTICE, which
     # Apache 2.0 §4(d) requires to reach downstream consumers.
-    "beheaxi @ git+https://github.com/behemotion/beheaxi@v0.1.2",
+    # v0.3.1 is the manifest schema every attached CLI is validated against
+    # (manifest.py): a tool on beheaxi 0.3.x emits fields an older schema
+    # refuses, so the gateway moves to a new beheaxi BEFORE any layer does.
+    "beheaxi @ git+https://github.com/behemotion/beheaxi@v0.3.1",
     "rank-bm25>=0.2.2",
     # Fuzzy tier for tool search. Lexical edit distance, NOT embeddings — the
     # no-embeddings constraint in docs/architecture.md is unaffected.
