@@ -32,8 +32,8 @@ beherouter handles both in one hop:
 
 - **Context:** each backend is fronted by a short **pinned** tool list plus a lexical
   **search** tier (`search_tools` / `describe_tool` / `run_tool`) that finds the rest on
-  demand. The `plane` surface advertises 11 tools instead of 30: an agent pays for 14
-  definitions and can still reach all 30.
+  demand. The `plane` surface advertises 11 of the backend's 30 tools: with the four
+  gateway tools an agent pays for 15 definitions and can still reach all 30.
 - **Identity:** the gateway **verifies the caller** (an OIDC JWT from your IdP, accepted
   alongside or instead of a shared token) and **forwards that caller's identity** to each
   backend in the form that backend expects: their own token, a token exchanged for them
@@ -282,7 +282,7 @@ attach:
 
 ```bash
 uv run beherouter registry-lint --path registry.toml
-# {'ok': True, 'path': 'registry.toml', 'surfaces': ['office', 'plane']}
+# {'ok': True, 'path': 'registry.toml', 'surfaces': ['office', 'plane'], 'warnings': [...]}
 ```
 
 ⚠️ **The backend must actually be reachable, and its credentials must exist.** A
@@ -360,7 +360,8 @@ a `declared` plugin.
 No curated plugin for a backend? Three **generic** ones attach it by address:
 `mcp-http` (a URL), `mcp-stdio` (a command) and `beheaxi-cli` (a beheaxi CLI). They
 require `probe` in the entry (and `pinned`, for the two MCP ones), because there is no
-tested default to fall back to. See [`docs/PLUGINS.md`](docs/PLUGINS.md) § Generic plugins.
+tested default to fall back to; the generic `openapi` and `python-dir` plugins need both as
+well. See [`docs/PLUGINS.md`](docs/PLUGINS.md) § Generic plugins.
 A server listed in the MCP Registry can start from `catalog-import`, which emits the
 generic plugin's entry from its `server.json`.
 

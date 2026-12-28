@@ -331,7 +331,7 @@ office-mcp already does its own pinned-few + lexical-search split internally
 pinned rather than re-indexed. The benefit there is **credential centralisation
 and one uniform client surface, not context savings.** `plane` is the
 context-savings case — 11 pinned out of 30, the other 19 reachable through
-`search_tools`/`run_tool`: an agent pays 14 tool definitions instead of 30.
+`search_tools`/`run_tool`: with the four gateway tools an agent pays 15 tool definitions instead of 30.
 
 ### Profiles: full and lean
 
