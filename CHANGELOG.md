@@ -8,6 +8,26 @@ released is the body of its GitHub Release (`release.yml` extracts it, and the
 auto-generated contributor appendix is appended below it). Releases before
 0.2.0 were not tagged; their history is the git log.
 
+## [Unreleased]
+
+## [0.2.14] - 2026-12-28
+
+### Added
+
+- The package is published to PyPI: `pip install beherouter`, or
+  `uv tool install beherouter`. `release.yml` gains a `pypi` job that builds the
+  sdist and the wheel, smoke-tests the wheel outside the checkout and uploads
+  both by trusted publishing, after the image and the chart exist.
+
+### Changed
+
+- beheaxi is declared as a version range, `beheaxi>=0.3.1,<0.4`, with the git
+  tag in `[tool.uv.sources]`, as the other layers declare it. It was a
+  `git+https` direct reference, which PyPI refuses in an upload. The lockfile
+  resolves to the same commit.
+- The sdist holds the package, its tests, scripts, `contrib/` and `docs/`
+  only; it used to carry the chart, the deployment tree and CI files.
+
 ## [0.2.13] - 2026-12-27
 
 ### Changed

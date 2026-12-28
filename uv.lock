@@ -151,7 +151,7 @@ wheels = [
 [[package]]
 name = "beheaxi"
 version = "0.3.1"
-source = { git = "https://github.com/behemotion/beheaxi?rev=v0.3.1#93da24fa31de794402cc1195a285e1c17cfccbf0" }
+source = { git = "https://github.com/behemotion/beheaxi?tag=v0.3.1#93da24fa31de794402cc1195a285e1c17cfccbf0" }
 dependencies = [
     { name = "jsonschema" },
     { name = "pydantic" },
@@ -190,7 +190,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "beheaxi", git = "https://github.com/behemotion/beheaxi?rev=v0.3.1" },
+    { name = "beheaxi", git = "https://github.com/behemotion/beheaxi?tag=v0.3.1" },
     { name = "fastmcp", specifier = ">=3.4,<4" },
     { name = "httpx", specifier = ">=0.27.0" },
     { name = "jsonschema", specifier = ">=4.0.0" },

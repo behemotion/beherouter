@@ -179,8 +179,10 @@ Releases are tag-driven; the repo-local `/deploy` skill walks the same steps.
    runs `check → image → chart → deploy`: the full gate set on the tagged
    revision, the tag == `pyproject` == chart `appVersion` == `beherouter
    --version` gate, the image, the GitHub Release (body = the CHANGELOG
-   section), the chart, then the deploy commit.
-4. Verify: `gh release view vX.Y.Z`; `helm show chart
+   section), the chart, then the deploy commit and, beside it, the `pypi` job:
+   sdist + wheel to `pypi.org/project/beherouter` by trusted publishing.
+4. Verify: `gh release view vX.Y.Z`; `uv pip install beherouter==X.Y.Z` in a
+   fresh venv and `beherouter --version`; `helm show chart
    oci://ghcr.io/behemotion/charts/beherouter --version <chart version>`; the
    image manifest lists `amd64` and `arm64`.
 5. The `deploy` job has committed `deploy: beherouter X.Y.Z (chart <version>)`
@@ -188,6 +190,18 @@ Releases are tag-driven; the repo-local `/deploy` skill walks the same steps.
    minutes). The job only moves the pin forward, so a tag on an older line
    deploys nothing. If the job failed, the release itself is complete — run
    `scripts/bump-deploy-pin.sh <chart version>`, commit and push.
+
+One-time, before the first release that carries the `pypi` job: register a
+PyPI **trusted publisher** for project `beherouter` (owner `behemotion`,
+repository `beherouter`, workflow `release.yml`, environment `pypi`). Until the
+project exists on PyPI, add it as a *pending* publisher (pypi.org → Your
+account → Publishing); the first upload creates the project. Create the `pypi`
+environment in the GitHub repository settings (no protection rules; it only
+scopes the OIDC claim). A publisher covers one project name: beheaxi's does
+not cover beherouter. If the job fails with `invalid-publisher`, fix the
+fields and `gh run rerun <run-id> --failed`; the image, chart and deploy are
+already done and are not repeated. A PyPI upload is permanent: a bad version
+is yanked, never replaced, and the fix ships as the next patch.
 
 A failed release: fix on `main`, delete the tag (`git push origin
 :refs/tags/vX.Y.Z`, `git tag -d vX.Y.Z`), re-cut; if the chart already published,

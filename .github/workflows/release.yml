@@ -9,7 +9,8 @@ on:
 
 # Read-only by default; each job escalates to exactly what it needs
 # (packages:write for the image and the chart, contents:write for the GitHub
-# Release and for the deploy job's one commit to main).
+# Release and for the deploy job's one commit to main, id-token:write for the
+# PyPI upload).
 permissions:
   contents: read
 
@@ -187,6 +188,51 @@ jobs:
           helm package charts/beherouter --destination dist
           helm push "dist/beherouter-${chartver}.tgz" \
             "oci://ghcr.io/${{ github.repository_owner }}/charts"
+
+  # The Python package: `pip install beherouter` for an operator who runs the
+  # gateway without a container, and for a tool that drives its CLI.
+  #
+  # AFTER the chart job, and beside the deploy: a PyPI upload can never be
+  # deleted or replaced, so it happens only once every other artifact of the
+  # release exists. Trusted publishing (OIDC) through the `pypi` environment;
+  # there is no token (DEPLOY.md, Publishing a release, lists the one-time
+  # registration on pypi.org).
+  pypi:
+    runs-on: ubuntu-latest
+    needs: chart
+    environment: pypi
+    permissions:
+      contents: read    # checkout
+      id-token: write   # the OIDC claim PyPI verifies
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.12"
+
+      - name: Build sdist + wheel
+        run: uv build --out-dir dist
+
+      # Outside the checkout, from the wheel alone, with beheaxi from PyPI:
+      # what `pip install beherouter` gives a stranger.
+      - name: Smoke-test the built wheel
+        run: |
+          uv venv "$RUNNER_TEMP/smoke"
+          uv pip install --python "$RUNNER_TEMP/smoke" dist/beherouter-*.whl
+          cd "$RUNNER_TEMP"
+          got="$(smoke/bin/beherouter --version)"
+          [ "$got" = "beherouter ${GITHUB_REF_NAME#v}" ] \
+            || { echo "::error::the wheel says '${got}' for tag ${GITHUB_REF_NAME}"; exit 1; }
+          smoke/bin/beherouter plugins --json > /dev/null
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          skip-existing: true   # a re-run after a partial upload
 
   # The first-party deployment is deploy/kustomization.yaml on main: ArgoCD
   # syncs whatever chart version it names (DEPLOY.md). Moving that pin is

@@ -30,7 +30,10 @@ dependencies = [
     # v0.3.1 is the manifest schema every attached CLI is validated against
     # (manifest.py): a tool on beheaxi 0.3.x emits fields an older schema
     # refuses, so the gateway moves to a new beheaxi BEFORE any layer does.
-    "beheaxi @ git+https://github.com/behemotion/beheaxi@v0.3.1",
+    # A version range, not a `git+` direct reference: PyPI refuses an upload
+    # whose metadata carries one. [tool.uv.sources] below pins the suite's tag
+    # for the lockfile; an install from PyPI takes beheaxi from PyPI.
+    "beheaxi>=0.3.1,<0.4",
     "rank-bm25>=0.2.2",
     # Fuzzy tier for tool search. Lexical edit distance, NOT embeddings — the
     # no-embeddings constraint in docs/architecture.md is unaffected.
@@ -51,10 +54,36 @@ dependencies = [
 [project.scripts]
 beherouter = "beherouter.cli.app:main"
 
-# The pinned `beheaxi @ git+...` dependency above is a PEP 508 direct reference;
-# hatchling refuses those unless explicitly allowed.
-[tool.hatch.metadata]
-allow-direct-references = true
+[project.urls]
+Repository = "https://github.com/behemotion/beherouter"
+Changelog = "https://github.com/behemotion/beherouter/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/behemotion/beherouter/tree/main/docs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/beherouter"]
+
+[tool.hatch.build.targets.sdist]
+# What a source release holds: the package, its tests and the public docs. No
+# CI files, no plan scratch, no deployment tree (the image and the chart are
+# the deployable artifacts).
+only-include = [
+    "src",
+    "tests",
+    "scripts",
+    "contrib",
+    "docs",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE",
+    "pyproject.toml",
+    "uv.lock",
+]
+
+# The suite's beheaxi tag (BEHEMOTION CONVENTIONS §12): the lock resolves the
+# range above to this tag. It never reaches the wheel's metadata.
+[tool.uv.sources]
+beheaxi = { git = "https://github.com/behemotion/beheaxi", tag = "v0.3.1" }
 
 [project.optional-dependencies]
 dev = [

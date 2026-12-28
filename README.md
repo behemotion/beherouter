@@ -240,6 +240,17 @@ Full guide, with every refusal rule and worked examples: **[`docs/IDENTITY.md`](
 
 ## Quickstart
 
+beherouter is on [PyPI](https://pypi.org/project/beherouter/) (Python 3.12 or newer), as a
+container image and as a Helm chart (§ Deployment). To try it, install the package:
+
+```bash
+uv tool install beherouter         # or: pip install beherouter
+beherouter plugins                 # what can be attached, attaching nothing
+```
+
+To work on it, use a checkout; the rest of this section runs from one (drop `uv run` when
+the package is installed):
+
 ```bash
 git clone https://github.com/behemotion/beherouter && cd beherouter
 uv sync --extra dev
@@ -419,6 +430,15 @@ knowing before you hit them: **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)**.
 | [`docs/FASTMCP-NOTES.md`](docs/FASTMCP-NOTES.md) | FastMCP 3.x API notes |
 | [`docs/architecture.md`](docs/architecture.md) | The design rationale and hard constraints, and what each in-tree plugin has proven and its traps |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release, and what is unreleased |
+
+## Part of BEHEMOTION
+
+beherouter is the connectivity layer of the [BEHEMOTION](https://github.com/behemotion)
+harness, and it works without the rest of it. Its CLI is built on
+[beheaxi](https://github.com/behemotion/beheaxi), the suite's CLI standard, and any beheaxi
+CLI mounts through the `beheaxi-cli` plugin. The sibling layers mount through the generic
+plugins: [behemath](https://github.com/behemotion/behemath) (exact math), behesid (system
+dynamics) and behecheck (code review) run behind the first-party gateway over `mcp-stdio`.
 
 ## Attribution
 

@@ -45,13 +45,12 @@ COPY . /app
 # `--frozen` installs exactly what the committed uv.lock records and never
 # re-resolves -- the same assertion CI makes, so a pyproject/uv.lock divergence
 # fails the image build instead of silently shipping a different resolution.
-# There is no `--no-sources`: pyproject.toml has no [tool.uv.sources] table (a
-# local-path override for beheaxi was dropped so a public clone installs), uv
-# refuses the two flags together, and the lockfile -- which CI syncs --frozen
-# in a checkout with no sibling ../beheaxi -- is what guards against one
-# coming back. beheaxi is the pinned `beheaxi @ git+...@vX.Y.Z` dependency; it
-# is public, so the anonymous git fetch needs no token and no BuildKit secret
-# mount. `git` above is what uv uses for git deps.
+# There is no `--no-sources`: uv refuses it together with `--frozen`. The one
+# [tool.uv.sources] entry is beheaxi's git tag (never a local path: a public
+# clone has no sibling ../beheaxi, and the lockfile CI syncs --frozen guards
+# against one coming back). The repository is public, so the anonymous git
+# fetch needs no token and no BuildKit secret mount. `git` above is what uv
+# uses for git deps.
 RUN uv sync --frozen --no-dev --no-cache
 
 # Numeric in USER so Kubernetes can verify runAsNonRoot without a passwd
